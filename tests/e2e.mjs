@@ -271,6 +271,11 @@ await page.getByText('0 giornate registrate').waitFor();
 await page.locator('input[type="file"]').setInputFiles(backupPath);
 await page.getByText(`Ripristinate ${bk.entries.length} giornate`).waitFor();
 await page.getByText(`${bk.entries.filter((e) => e.sick === true || e.sick === false).length} giornate registrate`).waitFor();
+// Ripristino con giornate già presenti: si sceglie "Unisci"
+await page.locator('input[type="file"]').setInputFiles(backupPath);
+await page.getByRole('dialog', { name: 'Ripristina la copia' }).waitFor();
+await click('Unisci a questo dispositivo');
+await page.getByText(/Aggiunte o aggiornate 0 giornate/).waitFor();
 
 // Tema scuro
 await page.getByRole('radio', { name: 'Scuro' }).click();
@@ -291,6 +296,11 @@ await p2.evaluate(async () => {
 });
 await p2.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 }).catch(() => p2.reload());
 await p2.waitForTimeout(500);
+// Controllo aggiornamenti dalle impostazioni
+await p2.goto(`${base}#/impostazioni`);
+await p2.getByRole('button', { name: 'Cerca aggiornamenti' }).click();
+await p2.getByText('Hai già l’ultima versione').waitFor();
+await p2.goto(`${base}#/oggi`);
 await ctx2.setOffline(true);
 await p2.reload();
 await p2.getByText('Oggi sei stata male?').waitFor({ timeout: 15000 });

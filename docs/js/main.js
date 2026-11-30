@@ -1,7 +1,7 @@
 // Avvio dell'app.
 import { html, render } from './vendor/preact-htm.js';
 import { App } from './app.js';
-import { loadAll, setUpdateReady, state } from './store.js';
+import { loadAll, setUpdateReady, state, showToast } from './store.js';
 import { attachWeather } from './actions.js';
 import { checkPushChanged } from './reminder.js';
 import { todayStr, addDays } from './dates.js';
@@ -24,6 +24,17 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
     waiting = worker;
     setUpdateReady(true);
   };
+  let registration = null;
+  window.addEventListener('emicrania:controlla', async () => {
+    if (!registration) { showToast('Aggiornamenti non disponibili in questo browser'); return; }
+    try {
+      await registration.update();
+      if (registration.installing || registration.waiting) showToast('Scarico la nuova versione…');
+      else showToast('Hai già l’ultima versione');
+    } catch (e) {
+      showToast('Controllo non riuscito: verifica la connessione');
+    }
+  });
   window.addEventListener('emicrania:aggiorna', () => {
     if (waiting) waiting.postMessage({ type: 'SKIP_WAITING' });
     else window.location.reload();
@@ -37,6 +48,7 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
     try {
       const reg = await navigator.serviceWorker.register('./sw.js');
       if (!reg) return;
+      registration = reg;
       if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
       reg.addEventListener('updatefound', () => {
         const nw = reg.installing;

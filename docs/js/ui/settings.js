@@ -3,7 +3,7 @@ import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import {
   useStore, state, updateSettings, entriesSorted, replaceAll, mergeEntries, wipeAll, showToast,
 } from '../store.js';
-import { todayStr, fmtLong } from '../dates.js';
+import { todayStr, fmtLong, fmtNumeric } from '../dates.js';
 import { searchCity, getGpsPosition } from '../weather.js';
 import { backfillWeather } from '../actions.js';
 import {
@@ -11,7 +11,8 @@ import {
 } from '../reminder.js';
 import { buildWorkbook, exportFileName, shareOrDownload, XLSX_MIME } from '../export.js';
 import { Icon } from './icons.js';
-import { Section, Segmented, Stepper, Notice, Field } from './common.js';
+import { Section, Segmented, Stepper, Notice, Field, Sheet } from './common.js';
+import { APP_VERSION, APP_DATE } from '../version.js';
 
 const DEFAULT_REPO = 'filippoviero/emicrania';
 const HOURS = [19, 20, 21, 22, 23];
@@ -258,6 +259,7 @@ function DataSection() {
       if (res !== 'aborted') await updateSettings({ lastBackupAt: new Date().toISOString() });
     } catch (e) { setErr(`Copia non riuscita: ${e.message}`); } finally { setBusy(null); }
   };
+  const [pending, setPending] = useState(null);
   const restore = async (ev) => {
     const file = ev.currentTarget.files && ev.currentTarget.files[0];
     ev.currentTarget.value = '';
@@ -266,18 +268,24 @@ function DataSection() {
     try {
       const data = JSON.parse(await file.text());
       if (!data || data.app !== 'diario-emicrania' || !Array.isArray(data.entries)) throw new Error('il file non è una copia del Diario emicrania');
-      const valid = data.entries.filter((e) => e && /^\d{4}-\d{2}-\d{2}$/.test(e.date));
-      const replace = entries.length > 0 && window.confirm(`La copia contiene ${valid.length} giornate.\n\nOK = sostituisci tutti i dati attuali\nAnnulla = unisci alle giornate già presenti`);
-      if (replace || entries.length === 0) {
-        await replaceAll(valid, data.settings ? { ...data.settings, firstUseAt: state.settings.firstUseAt } : null);
-        showToast(`Ripristinate ${valid.length} giornate`);
-      } else {
-        const n = await mergeEntries(valid);
-        showToast(`Aggiunte o aggiornate ${n} giornate`);
-      }
+      const valid = data.entries.filter((e) => e && /^\d{4}-\d{2}-\d{2}$/.test(e.date)).sort((a, b) => (a.date < b.date ? -1 : 1));
+      const info = { entries: valid, settings: data.settings || null, custom: ((data.settings && data.settings.factors && data.settings.factors.custom) || []).length };
+      if (entries.length === 0) await applyReplace(info);
+      else setPending(info);
     } catch (e) {
       setErr(`Ripristino non riuscito: ${e.message}`);
     }
+  };
+  const applyReplace = async (info) => {
+    await replaceAll(info.entries, info.settings ? { ...info.settings, firstUseAt: state.settings.firstUseAt } : null);
+    setPending(null);
+    showToast(`Ripristinate ${info.entries.length} giornate`);
+  };
+  const applyMerge = async (info) => {
+    const n = await mergeEntries(info.entries);
+    const k = await mergeFactorSettings(info.settings && info.settings.factors);
+    setPending(null);
+    showToast(`Aggiunte o aggiornate ${n} giornate${k ? `, ${k} fattori personali` : ''}`);
   };
   const wipe = async () => {
     if (!window.confirm('Eliminare TUTTE le giornate registrate da questo telefono?')) return;
@@ -286,7 +294,7 @@ function DataSection() {
     showToast('Tutti i dati sono stati eliminati');
   };
 
-  return html`<${Section} id="dati" title="I tuoi dati" hint="Tutto resta salvato solo su questo telefono.">
+  return html`<${Section} id="dati" title="I tuoi dati" hint="Tutto resta salvato solo su questo dispositivo: telefono e computer hanno diari separati. Per spostare i dati usa la copia di sicurezza e poi Ripristina sull’altro dispositivo.">
     <p class="data-stats">${logged} ${logged === 1 ? 'giornata registrata' : 'giornate registrate'}${entries.length ? `, dal ${fmtLong(entries[0].date, true)}` : ''}.
       ${state.settings.lastBackupAt ? ` Ultima copia: ${fmtLong(state.settings.lastBackupAt.slice(0, 10), true)}.` : ' Nessuna copia di sicurezza.'}</p>
     <button type="button" class="btn btn-primary btn-block" disabled=${!!busy || !entries.length} onClick=${exportXlsx}>
@@ -299,7 +307,42 @@ function DataSection() {
     <p class="field-hint mt-s">La copia di sicurezza (.json) serve per non perdere i dati se cambi telefono o cancelli i dati del browser: salvala su Drive, iCloud o inviala per email.</p>
     ${err ? html`<${Notice} kind="danger">${err}<//>` : null}
     <button type="button" class="btn btn-quiet btn-block danger-text mt" disabled=${!entries.length} onClick=${wipe}><${Icon} name="trash" size=${18} /> Elimina tutti i dati</button>
+    ${pending ? html`<${Sheet} open=${true} onClose=${() => setPending(null)} title="Ripristina la copia">
+      <p>La copia contiene ${pending.entries.length} ${pending.entries.length === 1 ? 'giornata' : 'giornate'}${pending.entries.length
+        ? `, dal ${fmtNumeric(pending.entries[0].date)} al ${fmtNumeric(pending.entries[pending.entries.length - 1].date)}` : ''}${pending.custom
+        ? ` e ${pending.custom} ${pending.custom === 1 ? 'fattore personale' : 'fattori personali'}` : ''}.</p>
+      <p class="field-hint"><b>Unisci</b> aggiunge le giornate che mancano su questo dispositivo; per quelle presenti in entrambi tiene la versione modificata più di recente. Porta anche i fattori personali.</p>
+      <div class="sheet-actions">
+        <button type="button" class="btn btn-primary btn-block" onClick=${() => applyMerge(pending)}>Unisci a questo dispositivo</button>
+        <button type="button" class="btn btn-quiet btn-block danger-text" onClick=${() => {
+          if (window.confirm('Tutte le giornate e le impostazioni di questo dispositivo verranno sostituite da quelle della copia. Continuare?')) applyReplace(pending);
+        }}>Sostituisci tutto con la copia</button>
+      </div>
+    <//>` : null}
   <//>`;
+}
+
+/** Porta i fattori personali di una copia: se qui non c'è ancora nessuna personalizzazione, la adotta tutta. */
+async function mergeFactorSettings(bf) {
+  if (!bf) return 0;
+  const cur = state.settings.factors || {};
+  const untouched = !Object.keys(cur.vis || {}).length && !(cur.custom || []).length
+    && !Object.keys(cur.order || {}).length && !(cur.groupOrder || []).length;
+  if (untouched) {
+    await updateSettings({ factors: bf });
+    return (bf.custom || []).length;
+  }
+  const have = new Set((cur.custom || []).map((c) => c.id));
+  const add = (bf.custom || []).filter((c) => !have.has(c.id));
+  if (!add.length) return 0;
+  await updateSettings({
+    factors: {
+      ...cur,
+      custom: [...(cur.custom || []), ...add],
+      vis: { ...(cur.vis || {}), ...Object.fromEntries(add.map((c) => [c.id, true])) },
+    },
+  });
+  return add.length;
 }
 
 function InfoSection() {
@@ -321,6 +364,10 @@ function InfoSection() {
         Puoi togliere il permesso dalle impostazioni del telefono o usare una città fissa. Nessun tracciamento.</p>
     </details>
     <p class="field-hint">Questo diario aiuta a riconoscere possibili associazioni ma non sostituisce il parere del medico.</p>
+    <div class="version-row">
+      <span class="field-hint">Versione dell’app del ${fmtNumeric(APP_DATE)} (${APP_VERSION.slice(0, 7)})</span>
+      <button type="button" class="btn btn-small" onClick=${() => window.dispatchEvent(new Event('emicrania:controlla'))}><${Icon} name="refresh" size=${16} /> Cerca aggiornamenti</button>
+    </div>
   <//>`;
 }
 

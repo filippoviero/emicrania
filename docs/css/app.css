@@ -695,3 +695,6 @@ button.row:active, a.row:active { background: var(--surface-2); }
 .switch-btn[aria-checked="true"] .switch { background: var(--accent); }
 .switch-btn[aria-checked="true"] .switch::after { transform: translateX(20px); }
 .kind-fixed { margin: 0 2px; color: var(--ink-2); }
+
+.version-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.version-row .field-hint { margin: 0; }

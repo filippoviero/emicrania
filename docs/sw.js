@@ -2,7 +2,7 @@
 /* La lista ASSETS e VERSION vengono aggiornate da tools/update-sw.mjs: non modificarle a mano. */
 
 // <assets>
-const VERSION = 'abe37cd0369a';
+const VERSION = 'de5d87a2ab49';
 const ASSETS = [
   './',
   './css/app.css',
@@ -41,6 +41,7 @@ const ASSETS = [
   './js/ui/summary.js',
   './js/ui/wizard.js',
   './js/vendor/preact-htm.js',
+  './js/version.js',
   './js/weather.js',
   './js/xlsx.js',
   './manifest.webmanifest',
@@ -50,7 +51,8 @@ const ASSETS = [
 const CACHE = `emicrania-${VERSION}`;
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS)));
+  // cache: 'reload' evita che una nuova versione salvi per errore file vecchi rimasti nella cache del browser.
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' })))));
 });
 
 self.addEventListener('activate', (event) => {

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../docs/', import.meta.url));
 const SKIP = new Set(['sw.js', '.nojekyll']);
+const VERSION_FILE = 'js/version.js'; // generato qui: escluso dal calcolo della versione
 const SKIP_EXT = ['.txt', '.md'];
 
 function walk(dir) {
@@ -26,6 +27,7 @@ export function computeAssets() {
     .sort();
   const hash = createHash('sha256');
   for (const f of files) {
+    if (f === VERSION_FILE) continue;
     hash.update(f);
     hash.update(readFileSync(join(root, f)));
   }
@@ -39,9 +41,20 @@ export function renderBlock({ version, assets }) {
   return `// <assets>\nconst VERSION = '${version}';\nconst ASSETS = [\n${assets.map((a) => `  '${a}',`).join('\n')}\n];\n// </assets>`;
 }
 
+function writeVersion(version) {
+  const path = join(root, VERSION_FILE);
+  let current = '';
+  try { current = readFileSync(path, 'utf8'); } catch (e) { /* non esiste ancora */ }
+  if (current.includes(`'${version}'`)) return false;
+  const today = new Date().toISOString().slice(0, 10);
+  writeFileSync(path, `// Generato da tools/update-sw.mjs: non modificare a mano.\nexport const APP_VERSION = '${version}';\nexport const APP_DATE = '${today}';\n`);
+  return true;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const swPath = join(root, 'sw.js');
   const src = readFileSync(swPath, 'utf8');
+  if (writeVersion(computeAssets().version)) console.log('js/version.js aggiornato');
   const block = renderBlock(computeAssets());
   const next = src.replace(/\/\/ <assets>[\s\S]*?\/\/ <\/assets>/, block);
   if (next !== src) {
