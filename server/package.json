@@ -1,0 +1,14 @@
+{
+  "name": "emicrania-sync",
+  "private": true,
+  "type": "module",
+  "description": "Account e sincronizzazione cifrata del Diario emicrania (Cloudflare Worker + D1).",
+  "scripts": {
+    "dev": "wrangler dev --local",
+    "deploy": "wrangler deploy",
+    "db:locale": "wrangler d1 execute emicrania --local --file schema.sql"
+  },
+  "devDependencies": {
+    "wrangler": "4.162.0"
+  }
+}

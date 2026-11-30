@@ -2,3 +2,5 @@ node_modules/
 tests/screenshots/
 *.log
 .DS_Store
+server/.wrangler/
+server/node_modules/

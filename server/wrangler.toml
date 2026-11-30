@@ -1,0 +1,16 @@
+# Servizio di account e sincronizzazione cifrata del Diario emicrania.
+# Pubblicazione: npx wrangler deploy   (serve un token Cloudflare con permessi Workers e D1)
+name = "emicrania"
+main = "src/index.js"
+compatibility_date = "2026-10-01"
+account_id = "3f4066669430c2ddbeb2e822efdd8704"
+workers_dev = true
+
+[vars]
+# Siti autorizzati a usare il servizio (separati da virgole)
+ALLOWED_ORIGINS = "https://filippoviero.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "emicrania"
+database_id = "ffb68a7b-7e5a-44ba-a0ed-77847da9826d"
