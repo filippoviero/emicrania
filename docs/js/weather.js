@@ -157,8 +157,8 @@ export function aggregate(json, date) {
   };
 }
 
-function weatherUrl(base, lat, lon, date) {
-  return `${base}?latitude=${lat}&longitude=${lon}&hourly=${HOURLY}&daily=${DAILY}` +
+function weatherUrl(base, lat, lon, date, withDaily = true) {
+  return `${base}?latitude=${lat}&longitude=${lon}&hourly=${HOURLY}${withDaily ? `&daily=${DAILY}` : ''}` +
     `&timezone=auto&start_date=${addDays(date, -1)}&end_date=${date}`;
 }
 
@@ -201,13 +201,18 @@ export async function fetchWeather(date, pos) {
   let data = null;
   let lastErr = null;
   for (const base of order) {
-    try {
-      const json = await getJson(weatherUrl(base, pos.lat, pos.lon, date));
-      data = aggregate(json, date);
-      if (data) break;
-    } catch (e) {
-      lastErr = e;
+    // Se il servizio rifiuta i dati giornalieri (codice meteo, ore di sole), riprova solo con i dati orari.
+    for (const withDaily of [true, false]) {
+      try {
+        const json = await getJson(weatherUrl(base, pos.lat, pos.lon, date, withDaily));
+        data = aggregate(json, date);
+        break;
+      } catch (e) {
+        lastErr = e;
+        if (!/HTTP 400/.test(e.message)) break;
+      }
     }
+    if (data) break;
   }
   if (!data) throw lastErr || new Error('Meteo non disponibile per questa data');
   const air = await fetchAir(pos.lat, pos.lon, date);

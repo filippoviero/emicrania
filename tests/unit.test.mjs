@@ -205,3 +205,29 @@ test('Chiavi VAPID generate come nel browser sono accettate da web-push', async 
   assert.equal(ok, true);
   assert.equal(det.headers['Content-Encoding'], 'aes128gcm');
 });
+
+test('Meteo: se i dati giornalieri vengono rifiutati riprova con i soli dati orari', async () => {
+  const { fetchWeather } = await import('../docs/js/weather.js');
+  const { todayStr, addDays: add } = await import('../docs/js/dates.js');
+  const today = todayStr();
+  const calls = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    const u = new URL(url);
+    if (u.hostname.startsWith('air-quality')) return new Response('{}', { status: 200 });
+    if (u.searchParams.has('daily')) return new Response('{"error":true,"reason":"daily non valido"}', { status: 400 });
+    const time = [];
+    for (const d of [add(today, -1), today]) for (let h = 0; h < 24; h++) time.push(`${d}T${String(h).padStart(2, '0')}:00`);
+    const v = (x) => time.map(() => x);
+    return new Response(JSON.stringify({ timezone: 'Europe/Rome', hourly: { time, temperature_2m: v(10), relative_humidity_2m: v(70), pressure_msl: v(1013), surface_pressure: v(1000), precipitation: v(0), cloud_cover: v(50), wind_speed_10m: v(5), wind_gusts_10m: v(9) } }), { status: 200 });
+  };
+  try {
+    const w = await fetchWeather(today, { lat: 45.46, lon: 9.19, place: 'Milano', source: 'gps' });
+    assert.equal(w.pMean, 1013);
+    assert.equal(w.code, null);
+    assert.equal(calls.filter((c) => c.includes('api.open-meteo.com/v1/forecast')).length, 2);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

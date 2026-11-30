@@ -2,7 +2,7 @@
 /* La lista ASSETS e VERSION vengono aggiornate da tools/update-sw.mjs: non modificarle a mano. */
 
 // <assets>
-const VERSION = '6f91dbf2be07';
+const VERSION = 'b8a5401cc7b6';
 const ASSETS = [
   './',
   './css/app.css',
