@@ -32,6 +32,13 @@ const P = {
   calendarPlus: html`<rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M12 12.5v5M9.5 15h5"/>`,
   file: html`<path d="M6.5 3.5h7l4 4v13h-11z"/><path d="M13.5 3.5v4h4M9 13h6M9 16.5h6"/>`,
   sun: html`<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>`,
+  cup: html`<path d="M5 9h11v4.5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 10.5h1.2a2.5 2.5 0 0 1 0 5H16M8.5 3.8v2.4M12 3.8v2.4"/>`,
+  pulse: html`<path d="M3 12.5h4l2.5-6 4 11 2.5-5H21"/>`,
+  face: html`<circle cx="12" cy="12" r="8.5"/><path d="M9 10h.01M15 10h.01M9 15h6"/>`,
+  heart: html`<path d="M12 19.5s-7.5-4.6-7.5-10A4 4 0 0 1 12 7.2a4 4 0 0 1 7.5 2.3c0 5.4-7.5 10-7.5 10z"/>`,
+  star: html`<path d="M12 4l2.4 5 5.4.7-3.9 3.8 1 5.4L12 16.3l-4.9 2.6 1-5.4-3.9-3.8 5.4-.7z"/>`,
+  up: html`<path d="M6.5 14.5L12 9l5.5 5.5"/>`,
+  down: html`<path d="M6.5 9.5L12 15l5.5-5.5"/>`,
 };
 
 export function Icon({ name, size = 22, label, class: cls }) {

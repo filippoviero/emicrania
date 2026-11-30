@@ -1,5 +1,7 @@
 // Testi di riepilogo per giornate, attacchi, fattori e meteo.
 import * as C from '../catalog.js';
+import { factorsSummary as registrySummary } from '../factors.js';
+import { state } from '../store.js';
 import { fmtNum, signed } from './common.js';
 
 const lower = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s);
@@ -63,16 +65,7 @@ export function attackShort(attack) {
 }
 
 export function factorsSummary(f) {
-  if (!f) return '';
-  const parts = [];
-  if (f.sleepH != null) parts.push(`sonno ${fmtNum(f.sleepH)} h`);
-  const mg = C.caffeineMg(f);
-  if (mg != null) parts.push(`caffeina ${mg} mg`);
-  if (f.stress != null) parts.push(`stress ${f.stress}/10`);
-  if (C.isBleeding(f.flow)) parts.push('mestruazioni');
-  if (f.alcohol && f.alcohol.length) parts.push('alcol');
-  const s = parts.join(', ');
-  return s ? s.charAt(0).toUpperCase() + s.slice(1) : 'Compilati';
+  return registrySummary(f, state.settings.factors);
 }
 
 export function weatherSummary(w) {

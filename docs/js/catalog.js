@@ -219,7 +219,7 @@ export function medInfo(drug) {
   return { id: drug, label: drug, cls: 'altro' };
 }
 
-// ---------- Fattori del giorno ----------
+// ---------- Opzioni usate dai fattori del giorno (vedi factors.js) ----------
 export const FLOW = [
   { id: 'no', label: 'No' },
   { id: 'spotting', label: 'Spotting' },
@@ -245,26 +245,6 @@ export const WATER = [
   { id: 2.25, label: 'Più di 2 litri' },
 ];
 
-export const FOODS = [
-  { id: 'cioccolato', label: 'Cioccolato' },
-  { id: 'formaggi', label: 'Formaggi stagionati' },
-  { id: 'salumi', label: 'Salumi, insaccati' },
-  { id: 'agrumi', label: 'Agrumi' },
-  { id: 'glutammato', label: 'Glutammato, dado, cibi pronti' },
-  { id: 'dolcificanti', label: 'Dolcificanti (aspartame)' },
-  { id: 'frutta_secca', label: 'Frutta secca' },
-  { id: 'fermentati', label: 'Cibi fermentati o sottaceto' },
-  { id: 'zuccheri', label: 'Molti dolci' },
-  { id: 'fritti', label: 'Fritti, cibi molto grassi' },
-];
-
-export const ALCOHOL = [
-  { id: 'vino_rosso', label: 'Vino rosso' },
-  { id: 'vino_bianco', label: 'Vino bianco o bollicine' },
-  { id: 'birra', label: 'Birra' },
-  { id: 'superalcolici', label: 'Superalcolici, cocktail' },
-];
-
 export const EXERCISE = [
   { id: 'nessuna', label: 'Nessuna' },
   { id: 'leggera', label: 'Leggera' },
@@ -272,35 +252,7 @@ export const EXERCISE = [
   { id: 'intensa', label: 'Intensa' },
 ];
 
-export const ENVIRONMENT = [
-  { id: 'luci', label: 'Luci intense o sfarfallanti' },
-  { id: 'sole', label: 'Sole forte, riverbero' },
-  { id: 'odori', label: 'Odori forti, profumi' },
-  { id: 'rumore', label: 'Rumore forte' },
-  { id: 'fumo', label: 'Fumo' },
-  { id: 'caldo', label: 'Ambiente molto caldo' },
-  { id: 'freddo', label: 'Freddo o vento' },
-  { id: 'viaggio', label: 'Viaggio' },
-  { id: 'fuso', label: 'Cambio di fuso orario' },
-  { id: 'altitudine', label: 'Alta quota' },
-];
-
-export const OTHER = [
-  { id: 'collo', label: 'Tensione a collo e spalle' },
-  { id: 'malattia', label: 'Malattia o febbre' },
-  { id: 'nuovo_farmaco', label: 'Nuovo farmaco' },
-  { id: 'mandibola', label: 'Denti serrati, mandibola' },
-  { id: 'occhi', label: 'Occhi affaticati' },
-];
-
 export const CAFFEINE_MG = { coffee: 80, tea: 40, energy: 80 };
-
-export function caffeineMg(f) {
-  if (!f) return null;
-  const { coffee, tea, energy } = f;
-  if (coffee == null && tea == null && energy == null) return null;
-  return (coffee || 0) * CAFFEINE_MG.coffee + (tea || 0) * CAFFEINE_MG.tea + (energy || 0) * CAFFEINE_MG.energy;
-}
 
 // ---------- Utilità ----------
 export function labelOf(list, id) {

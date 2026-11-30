@@ -1,6 +1,7 @@
 // Costruzione del file Excel con diario, dati per l'analisi e fogli di analisi.
 import { Workbook, S, colName, dateSerial, quoteSheet } from './xlsx.js';
-import { buildDays, analyze, FACTORS, NUMERIC } from './analysis.js';
+import { buildDays, analyze } from './analysis.js';
+import { GROUPS, allItems, normalizeFactors, caffeineFromValues, isVisible } from './factors.js';
 import { WEEKDAYS, monthLabel, todayStr, fmtNumeric } from './dates.js';
 import * as C from './catalog.js';
 import { round, VERDICT_LABEL } from './stats.js';
@@ -24,12 +25,55 @@ function medsText(meds) {
     .join('; ');
 }
 
+// Colonne dei fattori del giorno nel foglio "Diario" (dipendono dalla personalizzazione)
+function factorColumns(cfg, entries) {
+  const memo = new Map();
+  const N = (e) => {
+    if (!e.factors) return null;
+    if (!memo.has(e.date)) memo.set(e.date, normalizeFactors(e.factors));
+    return memo.get(e.date);
+  };
+  const items = allItems(cfg);
+  const hasData = (id) => entries.some((e) => { const n = N(e); return n && n.values[id] != null; });
+  const cols = [
+    ['Mestruazioni', 14, (e) => (N(e) && N(e).values.flow != null ? lbl(C.FLOW, N(e).values.flow) : '')],
+    ['Giorno del ciclo', 8, (e, d) => (d ? d.cycle.day : null)],
+  ];
+  for (const g of GROUPS) {
+    const gi = items.filter((it) => it.group === g.id);
+    for (const it of gi) {
+      if (it.kind === 'flag' || it.id === 'flow') continue;
+      if (!isVisible(it, cfg) && !hasData(it.id)) continue;
+      const title = it.short || (it.kind === 'hours' ? `${it.label} (ore)` : it.unit ? `${it.label} (${it.unit})` : it.label);
+      cols.push([title, it.kind === 'choice' ? 14 : 9, (e) => {
+        const n = N(e);
+        const v = n ? n.values[it.id] : null;
+        if (v == null) return null;
+        return it.kind === 'choice' ? lbl(it.options, v) : v;
+      }]);
+      if (it.id === 'energy' || (it.id === 'tea' && !items.some((x) => x.id === 'energy'))) {
+        cols.push(['Caffeina stimata (mg)', 9, (e) => (N(e) ? caffeineFromValues(N(e).values) : null)]);
+      }
+    }
+    const flags = gi.filter((it) => it.kind === 'flag');
+    const flagUsed = flags.some((it) => isVisible(it, cfg) || entries.some((e) => { const n = N(e); return n && n.flags.includes(it.id); }));
+    if (flags.length && flagUsed) {
+      cols.push([`${g.label}: segnalati`, 28, (e) => {
+        const n = N(e);
+        if (!n) return '';
+        return flags.filter((it) => n.flags.includes(it.id)).map((it) => it.label).join(', ');
+      }]);
+    }
+  }
+  cols.push(['Note fattori', 30, (e) => (N(e) ? N(e).notes || '' : '')]);
+  return cols;
+}
+
 // Colonne del foglio "Diario" (una riga per giornata)
-function diaryColumns() {
+function diaryColumns(cfg, entries) {
   const A = (e) => (e.sick && e.attack) || null;
   const H = (e) => (A(e) && A(e).headache ? A(e).headacheData || {} : null);
   const U = (e) => (A(e) && A(e).aura ? A(e).auraData || {} : null);
-  const F = (e) => e.factors || null;
   const W = (e) => e.weather || null;
   return [
     ['Data', 11, (e) => ({ v: dateSerial(e.date), s: S.date })],
@@ -67,31 +111,7 @@ function diaryColumns() {
     ['Dopo l’attacco (postdromo)', 26, (e) => (A(e) ? list(C.POSTDROME, A(e).postdrome) : '')],
     ['Farmaci', 36, (e) => (A(e) ? medsText(A(e).meds) : '')],
     ['Note attacco', 30, (e) => (A(e) ? A(e).notes || '' : '')],
-    ['Mestruazioni', 14, (e) => (F(e) ? lbl(C.FLOW, F(e).flow) : '')],
-    ['Giorno del ciclo', 8, (e, d) => (d ? d.cycle.day : null)],
-    ['Pausa pillola', 8, (e) => (F(e) && F(e).pillBreak != null ? yn(F(e).pillBreak) : '')],
-    ['Sonno (ore)', 8, (e) => (F(e) ? F(e).sleepH ?? null : null)],
-    ['Qualità del sonno', 10, (e) => (F(e) ? lbl(C.SLEEP_QUALITY, F(e).sleepQ) : '')],
-    ['Orari di sonno irregolari', 9, (e) => (F(e) ? yn(!!F(e).sleepIrregular) : '')],
-    ['Riposino', 8, (e) => (F(e) ? yn(!!F(e).nap) : '')],
-    ['Caffè', 6, (e) => (F(e) ? F(e).coffee ?? null : null)],
-    ['Tè', 6, (e) => (F(e) ? F(e).tea ?? null : null)],
-    ['Cola o energy drink', 7, (e) => (F(e) ? F(e).energy ?? null : null)],
-    ['Caffeina stimata (mg)', 9, (e) => C.caffeineMg(F(e))],
-    ['Meno caffeina del solito', 9, (e) => (F(e) ? yn(!!F(e).caffeineLess) : '')],
-    ['Stress (0-10)', 8, (e) => (F(e) ? F(e).stress ?? null : null)],
-    ['Rilassamento dopo stress', 9, (e) => (F(e) ? yn(!!F(e).letdown) : '')],
-    ['Emozioni intense', 9, (e) => (F(e) ? yn(!!F(e).emotions) : '')],
-    ['Pasto saltato o digiuno', 9, (e) => (F(e) ? yn(!!F(e).skippedMeal) : '')],
-    ['Acqua (litri, stima)', 8, (e) => (F(e) ? F(e).waterL ?? null : null)],
-    ['Cibi', 26, (e) => (F(e) ? list(C.FOODS, F(e).foods) : '')],
-    ['Alcol', 22, (e) => (F(e) ? list(C.ALCOHOL, F(e).alcohol) : '')],
-    ['Bicchieri', 7, (e) => (F(e) && (F(e).alcohol || []).length ? F(e).alcoholUnits ?? null : null)],
-    ['Attività fisica', 10, (e) => (F(e) ? lbl(C.EXERCISE, F(e).exercise) : '')],
-    ['Schermi (ore)', 8, (e) => (F(e) ? F(e).screensH ?? null : null)],
-    ['Ambiente', 26, (e) => (F(e) ? list(C.ENVIRONMENT, F(e).environment) : '')],
-    ['Altro', 22, (e) => (F(e) ? list(C.OTHER, F(e).other) : '')],
-    ['Note fattori', 30, (e) => (F(e) ? F(e).notes || '' : '')],
+    ...factorColumns(cfg, entries),
     ['Località', 18, (e) => (W(e) ? W(e).place || '' : '')],
     ['Condizioni', 18, (e) => (W(e) ? C.weatherText(W(e).code) : '')],
     ['T media (°C)', 8, (e) => (W(e) ? num(W(e).tMean) : null)],
@@ -115,8 +135,8 @@ function header(sheet, titles, height = 42) {
   return sheet.addRow(titles.map((t) => ({ v: t, s: S.header })), { height });
 }
 
-function addDiary(wb, entries, dayMap) {
-  const cols = diaryColumns();
+function addDiary(wb, entries, dayMap, cfg) {
+  const cols = diaryColumns(cfg, entries);
   const sh = wb.addSheet('Diario', { colWidths: cols.map((c) => c[1]), freeze: { row: 1, col: 1 }, tabColor: '5A3D8F' });
   header(sh, cols.map((c) => c[0]));
   for (const e of entries) {
@@ -133,8 +153,11 @@ function addDiary(wb, entries, dayMap) {
   return sh;
 }
 
-// Colonne del foglio "Dati analisi" (formato 0/1 e numeri)
-function dataColumns() {
+// Colonne del foglio "Dati analisi" (formato 0/1 e numeri): solo i fattori con almeno un dato
+function dataColumns(dataset) {
+  const days = dataset.days;
+  const factors = dataset.factorDefs.filter((f) => days.some((d) => f.get(d) != null));
+  const numerics = dataset.numericDefs.filter((v) => days.some((d) => v.get(d) != null));
   return [
     { key: 'date', header: 'Data', width: 11, get: (d) => ({ v: dateSerial(d.date), s: S.date }) },
     { key: 'month', header: 'Mese (AAAAMM)', width: 9, get: (d) => Number(d.month.replace('-', '')) },
@@ -152,13 +175,12 @@ function dataColumns() {
     { key: 'triptan', header: 'Triptani (0/1)', width: 8, get: (d) => (d.medClasses.has('triptano') ? 1 : 0) },
     { key: 'cycleDay', header: 'Giorno del ciclo', width: 8, get: (d) => d.cycle.day },
     { key: 'rel', header: 'Giorno rispetto alle mestruazioni (−7…+10)', width: 11, get: (d) => d.cycle.rel },
-    ...FACTORS.map((f) => ({ key: `f_${f.id}`, header: f.label, width: 11, get: (d) => f.get(d), factor: f })),
-    ...NUMERIC.map((v) => ({ key: `n_${v.id}`, header: v.unit ? `${v.label} (${v.unit})` : v.label, width: 10, get: (d) => num(v.get(d), Math.max(1, v.digits)) })),
+    ...factors.map((f) => ({ key: `f_${f.id}`, header: f.label, width: 11, get: (d) => f.get(d), factor: f })),
+    ...numerics.map((v) => ({ key: `n_${v.id}`, header: v.unit ? `${v.label} (${v.unit})` : v.label, width: 10, get: (d) => num(v.get(d), Math.max(1, v.digits)) })),
   ];
 }
 
-function addData(wb, days) {
-  const cols = dataColumns();
+function addData(wb, days, cols) {
   const sh = wb.addSheet('Dati analisi', { colWidths: cols.map((c) => c.width), freeze: { row: 1, col: 1 } });
   header(sh, cols.map((c) => c.header), 66);
   for (const d of days) sh.addRow(cols.map((c) => c.get(d)));
@@ -193,7 +215,7 @@ function addTriggers(wb, an, data) {
 
   // Ordine dei fattori come nel catalogo (più facile da ritrovare); la valutazione permette di filtrare.
   const byId = new Map(an.triggers.map((t) => [t.id, t]));
-  const triggers = FACTORS.map((f) => byId.get(f.id)).filter(Boolean);
+  const triggers = data.factorIds.map((id) => byId.get(id)).filter(Boolean);
   triggers.forEach((t) => {
     const r = sh.rows.length + 1; // riga Excel (1-based) della riga che stiamo per aggiungere
     const F = col(`f_${t.id}`);
@@ -235,7 +257,7 @@ function addLagTriggers(wb, an) {
   header(sh, ['Gruppo', 'Fattore (giorno prima)', 'Giorni con il fattore', 'Attacchi con il fattore', '% attacchi con il fattore',
     'Giorni senza il fattore', 'Attacchi senza il fattore', '% attacchi senza il fattore', 'Rischio relativo',
     'IC 95% inferiore', 'IC 95% superiore', 'p (test esatto di Fisher)', 'Valutazione'], 54);
-  for (const t of an.lagTriggers) {
+  for (const t of an.lagTriggers.filter((x) => x.a + x.b + x.c + x.d > 0)) {
     const withN = t.a + t.b;
     const withoutN = t.c + t.d;
     sh.addRow([
@@ -404,17 +426,18 @@ export async function buildWorkbook(entries, settings) {
   const an = analyze(dataset, {});
   const dayMap = new Map(dataset.days.map((d) => [d.date, d]));
   const wb = new Workbook();
-  addDiary(wb, sorted, dayMap);
-  const data = { letter: {} };
-  // Il foglio dati deve esistere per i riferimenti: lo creiamo dopo ma le lettere servono prima.
-  dataColumns().forEach((c, i) => { data.letter[c.key] = colName(i); });
+  addDiary(wb, sorted, dayMap, settings && settings.factors);
+  // Il foglio dati viene creato per ultimo, ma le lettere delle colonne servono subito alle formule.
+  const cols = dataColumns(dataset);
+  const data = { letter: {}, factorIds: cols.filter((c) => c.factor).map((c) => c.factor.id) };
+  cols.forEach((c, i) => { data.letter[c.key] = colName(i); });
   addTriggers(wb, an, data);
   addLagTriggers(wb, an);
   addMonthly(wb, an, data);
   addCycle(wb, an);
   addMeds(wb, an);
   addNumeric(wb, an);
-  addData(wb, dataset.days);
+  addData(wb, dataset.days, cols);
   addLegend(wb);
   return wb.toUint8Array();
 }

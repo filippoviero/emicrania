@@ -6,6 +6,7 @@ import { Icon } from './ui/icons.js';
 import { Home } from './ui/home.js';
 import { Wizard } from './ui/wizard.js';
 import { FactorsForm } from './ui/factors.js';
+import { CustomizeFactors } from './ui/customize.js';
 import { Diary } from './ui/diary.js';
 import { AnalysisView } from './ui/analysis-view.js';
 import { Settings } from './ui/settings.js';
@@ -65,6 +66,10 @@ export function App() {
       break;
     case 'fattori':
       view = html`<${FactorsForm} key=${`f-${validDate || todayStr()}`} date=${validDate || todayStr()} />`;
+      tab = null;
+      break;
+    case 'personalizza':
+      view = html`<${CustomizeFactors} date=${validDate} />`;
       tab = null;
       break;
     case 'diario':

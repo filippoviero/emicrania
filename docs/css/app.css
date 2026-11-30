@@ -637,3 +637,61 @@ button.row:active, a.row:active { background: var(--surface-2); }
 .howto { font-size: 0.9rem; color: var(--ink-2); }
 .howto p { margin: 6px 0; }
 .export-cta { margin: 6px 0 4px; }
+
+/* ---------- Fattori del giorno (gruppi a fisarmonica) ---------- */
+.mb { margin-bottom: 14px; }
+.bar3 { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+.bar3 > :first-child { justify-self: start; }
+.bar3 > :last-child { justify-self: end; }
+.text-btn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px; border-radius: 999px;
+  color: var(--accent); font-weight: 650; font-size: 0.92rem; text-decoration: none; white-space: nowrap;
+}
+.text-btn:active { background: var(--surface-2); }
+.fgroups { display: grid; gap: 10px; margin-top: 4px; }
+.fgroup { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); scroll-margin-top: 76px; }
+.fgroup.is-open { border-color: var(--line-strong); box-shadow: 0 1px 2px rgba(33, 26, 42, 0.05); }
+.fgroup-head {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 68px; padding: 12px 12px 12px 14px;
+  border: 0; background: none; text-align: left; border-radius: var(--r-l);
+}
+.fgroup-head:active { background: var(--surface-2); }
+.fgroup-icon { width: 40px; height: 40px; border-radius: 12px; flex: none; display: grid; place-items: center; background: var(--surface-2); color: var(--ink-2); }
+.fgroup-icon.small { width: 32px; height: 32px; border-radius: 10px; }
+.fgroup.is-open .fgroup-icon { background: var(--accent-soft); color: var(--accent-soft-ink); }
+.fgroup-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fgroup-title { font-weight: 720; font-size: 1.05rem; }
+.fgroup-sum {
+  color: var(--ink-2); font-size: 0.9rem; line-height: 1.3;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.fgroup:not(.has-data) .fgroup-sum { color: var(--ink-3); }
+.fgroup-done { width: 22px; height: 22px; border-radius: 50%; flex: none; display: grid; place-items: center; background: var(--good-soft); color: var(--good); }
+.fgroup-chev { color: var(--ink-3); transition: transform 0.15s; }
+.fgroup.is-open .fgroup-chev { transform: rotate(180deg); }
+.fgroup-body { padding: 2px 14px 2px; border-top: 1px solid var(--line); }
+.fgroup-hint { color: var(--ink-2); font-size: 0.9rem; margin: 12px 0 0; }
+.fsub { font-size: 0.95rem; font-weight: 720; color: var(--ink); margin: 18px 0 2px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.fgroup-body > .fsub:first-child { border-top: 0; padding-top: 0; margin-top: 14px; }
+.fitem { margin: 12px 0; }
+.fitem-label { font-weight: 600; margin: 0 0 8px; color: var(--ink); }
+.fitem-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fitem-row .fitem-label { margin: 0; }
+.fitem-unit { margin-left: 6px; font-weight: 500; color: var(--ink-3); font-size: 0.9rem; }
+.fgroup-extra { color: var(--ink-2); font-size: 0.9rem; margin: 4px 0 8px; }
+.fgroup-foot { padding: 6px 0 14px; }
+
+/* ---------- Personalizza i fattori ---------- */
+.cgroup-head { display: flex; align-items: center; gap: 10px; margin: 0 2px 8px; }
+.cgroup-head .group-title { margin: 0; flex: 1; }
+.move-btns { display: inline-flex; gap: 2px; margin-left: auto; flex: none; }
+.crow { display: flex; align-items: center; gap: 4px; min-height: 62px; padding: 8px 6px 8px 14px; }
+.crow-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.crow-label { font-weight: 600; }
+.crow-sub { font-size: 0.85rem; color: var(--ink-3); }
+.crow.is-off .crow-label { color: var(--ink-2); font-weight: 500; }
+.crow-empty { margin: 0; padding: 14px; color: var(--ink-2); font-size: 0.92rem; }
+.switch-btn { border: 0; background: none; padding: 10px 6px; flex: none; display: grid; place-items: center; }
+.switch-btn[aria-checked="true"] .switch { background: var(--accent); }
+.switch-btn[aria-checked="true"] .switch::after { transform: translateX(20px); }
+.kind-fixed { margin: 0 2px; color: var(--ink-2); }

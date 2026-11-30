@@ -3,6 +3,11 @@
 import { addDays, diffDays, weekdayIdx, monthKey, hourOf, todayStr } from './dates.js';
 import * as C from './catalog.js';
 import { table2x2, mannWhitney, mean, median } from './stats.js';
+import {
+  GROUPS, allItems, prepareFactors, factorValue, flagOf, valueOf, caffeineFromValues, usesPill,
+} from './factors.js';
+
+const bleedingDates = (entries) => entries.filter((e) => e.factors && C.isBleeding(factorValue(e.factors, 'flow'))).map((e) => e.date);
 
 const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
 
@@ -60,8 +65,7 @@ export function cycleInfo(date, starts, avgLen, pill = false) {
 
 /** Stima del giorno del ciclo e delle prossime mestruazioni (per la schermata dei fattori). */
 export function cycleStatus(entries, date, settings = {}) {
-  const bleed = entries.filter((e) => e.factors && C.isBleeding(e.factors.flow)).map((e) => e.date);
-  const starts = periodStarts(bleed).filter((s) => s <= date);
+  const starts = periodStarts(bleedingDates(entries)).filter((s) => s <= date);
   if (!starts.length) return null;
   const avgLen = averageCycle(starts, settings.cycleLength || 28);
   const last = starts[starts.length - 1];
@@ -78,9 +82,9 @@ export function buildDays(entries, settings = {}) {
   const all = [...entries].sort(byDate);
   const logged = all.filter((e) => e.sick === true || e.sick === false);
   const byDay = new Map(logged.map((e) => [e.date, e]));
-  const bleed = all.filter((e) => e.factors && C.isBleeding(e.factors.flow)).map((e) => e.date);
-  const starts = periodStarts(bleed);
+  const starts = periodStarts(bleedingDates(all));
   const avgLen = averageCycle(starts, settings.cycleLength || 28);
+  const pill = !!settings.pill || usesPill(settings.factors);
 
   const days = logged.map((e) => {
     const at = e.sick ? (e.attack || {}) : null;
@@ -112,64 +116,26 @@ export function buildDays(entries, settings = {}) {
       intensity: hd && hd.intensity != null ? hd.intensity : null,
       hd,
       ad,
-      fx: e.factors || null,
+      fx: prepareFactors(e.factors),
       w: e.weather || null,
-      cycle: cycleInfo(e.date, starts, avgLen, !!settings.pill),
+      cycle: cycleInfo(e.date, starts, avgLen, pill),
       meds,
       medClasses,
     };
   });
-  return { days, starts, avgLen };
+  return { days, starts, avgLen, factorDefs: buildFactorDefs(settings.factors), numericDefs: buildNumericDefs(settings.factors) };
 }
 
 // ---------------------------------------------------------------------------
-// Definizione dei fattori (usata anche dall'export Excel)
+// Definizione dei fattori per l'analisi (usata anche dall'export Excel)
 // ---------------------------------------------------------------------------
 
-const fxBool = (key) => (d) => (d && d.fx ? (d.fx[key] ? 1 : 0) : null);
-const fxHas = (key, id) => (d) => (d && d.fx ? ((d.fx[key] || []).includes(id) ? 1 : 0) : null);
-const fxTest = (get, test) => (d) => {
-  if (!d || !d.fx) return null;
-  const v = get(d.fx);
-  return v == null ? null : test(v) ? 1 : 0;
-};
 const wTest = (key, test) => (d) => {
   const v = d && d.w ? d.w[key] : null;
   return v == null ? null : test(v) ? 1 : 0;
 };
 
-export const FACTORS = [
-  { id: 'mestruazioni', group: 'Ciclo', label: 'Mestruazioni in corso', get: fxTest((f) => f.flow, C.isBleeding) },
-  { id: 'perimestruale', group: 'Ciclo', label: 'Finestra perimestruale (da 2 giorni prima al 3° giorno)', get: (d) => (d ? d.cycle.peri : null) },
-  { id: 'ovulazione', group: 'Ciclo', label: 'Ovulazione stimata (12–16 giorni prima del ciclo)', get: (d) => (d ? d.cycle.ovul : null) },
-  { id: 'pausa_pillola', group: 'Ciclo', label: 'Pausa della pillola', get: fxTest((f) => f.pillBreak, (v) => v === true) },
-
-  { id: 'sonno_poco', group: 'Sonno', label: 'Meno di 6 ore di sonno', get: fxTest((f) => f.sleepH, (v) => v < 6) },
-  { id: 'sonno_tanto', group: 'Sonno', label: '9 ore di sonno o più', get: fxTest((f) => f.sleepH, (v) => v >= 9) },
-  { id: 'sonno_scarso', group: 'Sonno', label: 'Sonno di cattiva qualità', get: fxTest((f) => f.sleepQ, (v) => v <= 2) },
-  { id: 'sonno_irregolare', group: 'Sonno', label: 'Orari di sonno diversi dal solito', get: fxBool('sleepIrregular') },
-  { id: 'riposino', group: 'Sonno', label: 'Riposino durante il giorno', get: fxBool('nap') },
-
-  { id: 'caffeina_alta', group: 'Caffeina', label: 'Caffeina 300 mg o più', get: fxTest((f) => C.caffeineMg(f), (v) => v >= 300) },
-  { id: 'caffeina_meno', group: 'Caffeina', label: 'Meno caffeina del solito', get: fxBool('caffeineLess') },
-
-  { id: 'stress_alto', group: 'Stress', label: 'Stress alto (7 su 10 o più)', get: fxTest((f) => f.stress, (v) => v >= 7) },
-  { id: 'rilassamento', group: 'Stress', label: 'Rilassamento dopo un periodo di stress', get: fxBool('letdown') },
-  { id: 'emozioni', group: 'Stress', label: 'Emozioni intense', get: fxBool('emotions') },
-
-  { id: 'digiuno', group: 'Alimentazione', label: 'Pasto saltato o digiuno', get: fxBool('skippedMeal') },
-  { id: 'poca_acqua', group: 'Alimentazione', label: 'Meno di 1 litro d’acqua', get: fxTest((f) => f.waterL, (v) => v < 1) },
-  ...C.FOODS.map((o) => ({ id: `cibo_${o.id}`, group: 'Cibi', label: o.label, get: fxHas('foods', o.id) })),
-
-  { id: 'alcol', group: 'Alcol', label: 'Alcol (qualsiasi)', get: fxTest((f) => f.alcohol, (v) => v.length > 0) },
-  ...C.ALCOHOL.map((o) => ({ id: `alcol_${o.id}`, group: 'Alcol', label: o.label, get: fxHas('alcohol', o.id) })),
-
-  { id: 'sport_intenso', group: 'Attività', label: 'Attività fisica intensa', get: fxTest((f) => f.exercise, (v) => v === 'intensa') },
-  { id: 'schermi', group: 'Attività', label: '8 ore di schermi o più', get: fxTest((f) => f.screensH, (v) => v >= 8) },
-
-  ...C.ENVIRONMENT.map((o) => ({ id: `amb_${o.id}`, group: 'Ambiente', label: o.label, get: fxHas('environment', o.id) })),
-  ...C.OTHER.map((o) => ({ id: `altro_${o.id}`, group: 'Altro', label: o.label, get: fxHas('other', o.id) })),
-
+export const WEATHER_FACTORS = [
   { id: 'pressione_calo', group: 'Meteo', label: 'Calo di pressione di 5 hPa o più', get: wTest('pDelta', (v) => v <= -5) },
   { id: 'pressione_aumento', group: 'Meteo', label: 'Aumento di pressione di 5 hPa o più', get: wTest('pDelta', (v) => v >= 5) },
   { id: 'pressione_bassa', group: 'Meteo', label: 'Pressione bassa (sotto 1005 hPa)', get: wTest('pMean', (v) => v < 1005) },
@@ -180,21 +146,53 @@ export const FACTORS = [
   { id: 'vento', group: 'Meteo', label: 'Raffiche di vento di 40 km/h o più', get: wTest('gustMax', (v) => v >= 40) },
   { id: 'pm25', group: 'Meteo', label: 'Polveri sottili PM2.5 di 25 µg/m³ o più', get: wTest('pm25', (v) => v >= 25) },
   { id: 'pollini', group: 'Meteo', label: 'Pollini elevati (50 granuli/m³ o più)', get: wTest('pollenMax', (v) => v >= 50) },
-
   { id: 'weekend', group: 'Calendario', label: 'Weekend', get: (d) => (d ? (d.dow >= 5 ? 1 : 0) : null) },
 ];
 
-// Variabili numeriche (confronto giorni con e senza attacco)
-const fxNum = (key) => (d) => (d.fx && d.fx[key] != null ? d.fx[key] : null);
+const valueTest = (id, test) => (d) => {
+  const v = valueOf(d, id);
+  return v == null ? null : test(v) ? 1 : 0;
+};
+
+/** Elenco dei fattori analizzati, comprese le voci personalizzate. */
+export function buildFactorDefs(cfg) {
+  const items = allItems(cfg);
+  const defs = [];
+  for (const g of GROUPS) {
+    const group = g.label;
+    for (const it of items.filter((i) => i.group === g.id)) {
+      if (it.kind === 'flag') defs.push({ id: it.id, group, label: it.label, get: (d) => flagOf(d, it.id) });
+      (it.tests || []).forEach((t) => defs.push({ id: t.id, group, label: t.label, get: valueTest(it.id, t.test) }));
+      if (it.custom && it.kind === 'count') defs.push({ id: `${it.id}_si`, group, label: `${it.label}: almeno 1`, get: valueTest(it.id, (v) => v >= 1) });
+      if (it.custom && it.kind === 'scale') defs.push({ id: `${it.id}_alto`, group, label: `${it.label}: 7 o più`, get: valueTest(it.id, (v) => v >= 7) });
+      if (it.id === 'flow') {
+        defs.push({ id: 'perimestruale', group, label: 'Finestra perimestruale (da 2 giorni prima al 3° giorno)', get: (d) => (d ? d.cycle.peri : null) });
+        defs.push({ id: 'ovulazione', group, label: 'Ovulazione stimata (12–16 giorni prima del ciclo)', get: (d) => (d ? d.cycle.ovul : null) });
+      }
+      if (it.id === 'energy') {
+        defs.push({
+          id: 'caffeina_alta', group, label: 'Caffeina 300 mg o più',
+          get: (d) => { const mg = d && d.fx ? caffeineFromValues(d.fx.values) : null; return mg == null ? null : mg >= 300 ? 1 : 0; },
+        });
+      }
+      if (it.id === 'alcoholUnits') {
+        const alcoholIds = items.filter((x) => x.id.startsWith('alcol_')).map((x) => x.id);
+        defs.push({
+          id: 'alcol', group, label: 'Alcol (qualsiasi)',
+          get: (d) => {
+            if (!d || !d.fx || !alcoholIds.some((id) => d.fx.asked.has(id))) return null;
+            return alcoholIds.some((id) => d.fx.flags.has(id)) ? 1 : 0;
+          },
+        });
+      }
+    }
+  }
+  return [...defs, ...WEATHER_FACTORS];
+}
+
 const wNum = (key) => (d) => (d.w && d.w[key] != null ? d.w[key] : null);
 
-export const NUMERIC = [
-  { id: 'sleepH', group: 'Fattori', label: 'Ore di sonno', unit: 'h', digits: 1, get: fxNum('sleepH') },
-  { id: 'sleepQ', group: 'Fattori', label: 'Qualità del sonno (1–5)', unit: '', digits: 1, get: fxNum('sleepQ') },
-  { id: 'caffeine', group: 'Fattori', label: 'Caffeina', unit: 'mg', digits: 0, get: (d) => C.caffeineMg(d.fx) },
-  { id: 'stress', group: 'Fattori', label: 'Stress (0–10)', unit: '', digits: 1, get: fxNum('stress') },
-  { id: 'water', group: 'Fattori', label: 'Acqua', unit: 'L', digits: 1, get: fxNum('waterL') },
-  { id: 'screens', group: 'Fattori', label: 'Schermi', unit: 'h', digits: 1, get: fxNum('screensH') },
+export const WEATHER_NUMERIC = [
   { id: 'tMean', group: 'Meteo', label: 'Temperatura media', unit: '°C', digits: 1, get: wNum('tMean') },
   { id: 'tMax', group: 'Meteo', label: 'Temperatura massima', unit: '°C', digits: 1, get: wNum('tMax') },
   { id: 'tDelta', group: 'Meteo', label: 'Variazione di temperatura', unit: '°C', digits: 1, get: wNum('tDelta') },
@@ -209,10 +207,21 @@ export const NUMERIC = [
   { id: 'pollenMax', group: 'Meteo', label: 'Pollini (massimo)', unit: 'granuli/m³', digits: 0, get: wNum('pollenMax') },
 ];
 
+/** Variabili numeriche (confronto giorni con e senza attacco), comprese le voci personalizzate. */
+export function buildNumericDefs(cfg) {
+  const defs = [];
+  for (const it of allItems(cfg)) {
+    if (it.numeric) defs.push({ id: it.id, group: 'Fattori', label: it.numeric.label, unit: it.numeric.unit || '', digits: it.numeric.digits, get: (d) => valueOf(d, it.id) });
+    else if (it.custom && it.kind !== 'flag') defs.push({ id: it.id, group: 'Fattori', label: it.label, unit: it.unit || '', digits: 1, get: (d) => valueOf(d, it.id) });
+    if (it.id === 'energy') defs.push({ id: 'caffeine', group: 'Fattori', label: 'Caffeina', unit: 'mg', digits: 0, get: (d) => (d.fx ? caffeineFromValues(d.fx.values) : null) });
+  }
+  return [...defs, ...WEATHER_NUMERIC];
+}
+
 // Classi per i grafici "frequenza di attacco per fascia"
 export const BINS = [
   {
-    id: 'sleepH', title: 'Ore di sonno della notte prima', get: fxNum('sleepH'),
+    id: 'sleepH', title: 'Ore di sonno della notte prima', get: (d) => valueOf(d, 'sleepH'),
     bins: [
       { label: '< 6 h', test: (v) => v < 6 },
       { label: '6–7 h', test: (v) => v >= 6 && v < 7 },
@@ -253,7 +262,7 @@ export const BINS = [
     ],
   },
   {
-    id: 'stress', title: 'Livello di stress', get: fxNum('stress'),
+    id: 'stress', title: 'Livello di stress', get: (d) => valueOf(d, 'stress'),
     bins: [
       { label: '0–3', test: (v) => v <= 3 },
       { label: '4–6', test: (v) => v >= 4 && v <= 6 },
@@ -261,7 +270,7 @@ export const BINS = [
     ],
   },
   {
-    id: 'caffeine', title: 'Caffeina', get: (d) => C.caffeineMg(d.fx),
+    id: 'caffeine', title: 'Caffeina', get: (d) => (d.fx ? caffeineFromValues(d.fx.values) : null),
     bins: [
       { label: '0', test: (v) => v === 0 },
       { label: '< 150 mg', test: (v) => v > 0 && v < 150 },
@@ -288,9 +297,9 @@ export function triggerCounts(days, getter) {
   return [a, b, c, d];
 }
 
-function analyzeFactors(days, dayMap, lag) {
+function analyzeFactors(defs, days, dayMap, lag) {
   const prevOf = (day) => dayMap.get(addDays(day.date, -1)) || null;
-  return FACTORS
+  return defs
     .filter((f) => !(lag && (f.group === 'Calendario' || f.group === 'Ciclo')))
     .map((f) => {
       const getter = lag ? (day) => { const p = prevOf(day); return p ? f.get(p) : null; } : f.get;
@@ -502,11 +511,13 @@ export function analyze(dataset, range = {}) {
     };
   });
 
-  const triggers = analyzeFactors(days, dayMap, false);
-  const lagTriggers = analyzeFactors(days, dayMap, true);
+  const factorDefs = dataset.factorDefs || buildFactorDefs(null);
+  const numericDefs = dataset.numericDefs || buildNumericDefs(null);
+  const triggers = analyzeFactors(factorDefs, days, dayMap, false);
+  const lagTriggers = analyzeFactors(factorDefs, days, dayMap, true);
 
   const included = days.filter((d) => d.included);
-  const numeric = NUMERIC.map((v) => {
+  const numeric = numericDefs.map((v) => {
     const yes = included.filter((d) => d.onset).map(v.get).filter((x) => x != null);
     const no = included.filter((d) => !d.onset).map(v.get).filter((x) => x != null);
     const mw = mannWhitney(yes, no);

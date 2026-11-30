@@ -1,12 +1,12 @@
-// Posizione e meteo (Open-Meteo, gratuito e senza chiave).
-// Le coordinate vengono arrotondate a 2 decimali (circa 1 km) prima di essere inviate.
+// Posizione e meteo (Open-Meteo, gratuito, senza chiave e senza account).
+// La posizione precisa non lascia mai il telefono: a Open-Meteo arrivano solo coordinate
+// arrotondate a 2 decimali (circa 1 km) e nelle giornate salvate non vengono conservate.
 import { addDays, diffDays, todayStr } from './dates.js';
 
 const FORECAST = 'https://api.open-meteo.com/v1/forecast';
 const ARCHIVE = 'https://archive-api.open-meteo.com/v1/archive';
 const AIR = 'https://air-quality-api.open-meteo.com/v1/air-quality';
 const GEOCODE = 'https://geocoding-api.open-meteo.com/v1/search';
-const REVERSE = 'https://api.bigdatacloud.net/data/reverse-geocode-client';
 
 const HOURLY = 'temperature_2m,relative_humidity_2m,pressure_msl,surface_pressure,precipitation,cloud_cover,wind_speed_10m,wind_gusts_10m';
 const DAILY = 'weather_code,sunshine_duration';
@@ -52,23 +52,12 @@ export async function resolvePosition(settings) {
   if (loc.mode === 'manual' && loc.manual) return { ...loc.manual, source: 'manuale' };
   try {
     const p = await getGpsPosition();
-    let place = null;
-    if (loc.last && Math.abs(loc.last.lat - p.lat) < 0.03 && Math.abs(loc.last.lon - p.lon) < 0.03 && loc.last.place) {
-      place = loc.last.place;
-    } else {
-      place = await reverseGeocode(p.lat, p.lon).catch(() => null);
-    }
-    return { ...p, place, source: 'gps' };
+    return { ...p, source: 'gps' };
   } catch (err) {
-    if (loc.last) return { ...loc.last, source: 'ultima' };
+    if (loc.last) return { lat: loc.last.lat, lon: loc.last.lon, source: 'ultima' };
     if (loc.manual) return { ...loc.manual, source: 'manuale' };
     throw err;
   }
-}
-
-export async function reverseGeocode(lat, lon) {
-  const j = await getJson(`${REVERSE}?latitude=${lat}&longitude=${lon}&localityLanguage=it`, 8000);
-  return j.city || j.locality || j.principalSubdivision || null;
 }
 
 export async function searchCity(q) {
@@ -216,12 +205,11 @@ export async function fetchWeather(date, pos) {
   }
   if (!data) throw lastErr || new Error('Meteo non disponibile per questa data');
   const air = await fetchAir(pos.lat, pos.lon, date);
+  // Le coordinate non vengono salvate nella giornata: solo il nome della città, se scelta a mano.
   return {
     ...data,
     ...air,
-    lat: pos.lat,
-    lon: pos.lon,
-    place: pos.place || null,
+    place: pos.source === 'manuale' ? pos.place || null : null,
     source: pos.source || null,
     fetchedAt: new Date().toISOString(),
   };

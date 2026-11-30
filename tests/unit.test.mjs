@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fisherExact, relativeRisk, mannWhitney, normCdf, table2x2 } from '../docs/js/stats.js';
-import { buildDays, analyze, periodStarts, cycleInfo, FACTORS } from '../docs/js/analysis.js';
+import { buildDays, analyze, periodStarts, cycleInfo } from '../docs/js/analysis.js';
 import { addDays, diffDays } from '../docs/js/dates.js';
 import { colName, dateSerial, Workbook } from '../docs/js/xlsx.js';
 import { buildWorkbook } from '../docs/js/export.js';
@@ -94,7 +94,7 @@ test('Analisi completa sui dati sintetici trova i veri fattori', () => {
   assert.ok(t.perimestruale.rr.rr > 1.5, `perimestruale rr=${t.perimestruale.rr.rr}`);
   assert.ok(['forte', 'possibile'].includes(t.perimestruale.verdict));
   assert.ok(an.monthly.length >= 7);
-  assert.equal(an.triggers.length, FACTORS.length);
+  assert.equal(an.triggers.length, ds.factorDefs.length);
   // Ogni fattore ha conteggi coerenti con i giorni inclusi
   const included = ds.days.filter((d) => d.included).length;
   for (const x of an.triggers) assert.ok(x.a + x.b + x.c + x.d <= included);
@@ -230,4 +230,46 @@ test('Meteo: se i dati giornalieri vengono rifiutati riprova con i soli dati ora
   } finally {
     globalThis.fetch = original;
   }
+});
+
+test('Fattori: conversione dal primo formato', async () => {
+  const { normalizeFactors } = await import('../docs/js/factors.js');
+  const v1 = {
+    flow: 'medio', sleepH: 6.5, sleepQ: 2, sleepIrregular: true, nap: false, coffee: 2, tea: null, energy: 0,
+    caffeineLess: false, stress: 7, letdown: false, emotions: true, skippedMeal: false, waterL: 1.25,
+    foods: ['cioccolato'], alcohol: ['vino_rosso'], alcoholUnits: 2, exercise: 'leggera', screensH: 9,
+    environment: ['luci'], other: ['collo', 'nuovo_farmaco'], notes: 'ok',
+  };
+  const n = normalizeFactors(v1);
+  assert.equal(n.v, 2);
+  assert.deepEqual(n.values, { flow: 'medio', sleepH: 6.5, sleepQ: 2, coffee: 2, energy: 0, waterL: 1.25, alcoholUnits: 2, exercise: 'leggera', screensH: 9, stress: 7 });
+  assert.deepEqual(n.flags.sort(), ['alcol_vino_rosso', 'amb_luci', 'cibo_cioccolato', 'corpo_collo', 'corpo_farmaco', 'emozioni', 'sonno_irregolare'].sort());
+  assert.ok(n.asked.includes('riposino') && n.asked.includes('cibo_fritti') && !n.asked.includes('pausa_pillola'));
+  assert.equal(n.notes, 'ok');
+  assert.deepEqual(normalizeFactors(n), n);
+});
+
+test('Fattori: voci nascoste = non registrate, voci personali analizzate', async () => {
+  const { buildDays, analyze } = await import('../docs/js/analysis.js');
+  const cfg = { vis: { tea: false }, custom: [{ id: 'u_pil', label: 'Pilates', kind: 'flag', group: 'personali' }, { id: 'u_sig', label: 'Sigarette', kind: 'count', unit: 'n', group: 'corpo' }] };
+  const entries = [];
+  for (let i = 0; i < 40; i++) {
+    const d = new Date(Date.UTC(2026, 2, 1 + i)).toISOString().slice(0, 10);
+    const pil = i % 3 === 0;
+    entries.push({
+      date: d,
+      sick: pil && i % 2 === 0,
+      attack: pil && i % 2 === 0 ? { headache: true, headacheData: { intensity: 5 } } : null,
+      factors: { v: 2, values: { u_sig: i % 5 }, flags: pil ? ['u_pil'] : [], asked: ['u_pil', 'u_sig', 'coffee'], notes: '' },
+    });
+  }
+  const ds = buildDays(entries, { factors: cfg });
+  const an = analyze(ds, {});
+  const t = Object.fromEntries(an.triggers.map((x) => [x.id, x]));
+  assert.equal(t.u_pil.label, 'Pilates');
+  assert.equal(t.u_pil.a + t.u_pil.b, entries.filter((e) => e.factors.flags.length).length - an.days.filter((x) => x.cont && x.fx.flags.has('u_pil')).length);
+  assert.ok(t.u_sig_si, 'fattore "almeno 1" per la quantità');
+  // "Cioccolato" non era tra le voci mostrate: non registrato (null), non "no"
+  assert.equal(t.cibo_cioccolato.a + t.cibo_cioccolato.b + t.cibo_cioccolato.c + t.cibo_cioccolato.d, 0);
+  assert.ok(an.numeric.some((n) => n.id === 'u_sig' && n.nYes + n.nNo > 0));
 });

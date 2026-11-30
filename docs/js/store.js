@@ -7,7 +7,8 @@ export const DEFAULT_SETTINGS = {
   name: '',
   theme: 'auto', // auto | light | dark
   reminderHour: 21,
-  pill: false, // contraccettivo ormonale con settimana di pausa
+  pill: false, // (prima versione) sostituito dalla voce "Pausa della pillola" nei fattori
+  factors: { vis: {}, order: {}, groupOrder: [], custom: [] }, // personalizzazione dei fattori del giorno
   cycleLength: 28,
   location: { mode: 'auto', manual: null, last: null },
   lastBackupAt: null,
@@ -90,6 +91,9 @@ export async function loadAll() {
 function mergeSettings(saved) {
   const s = { ...DEFAULT_SETTINGS, ...(saved || {}) };
   s.location = { ...DEFAULT_SETTINGS.location, ...((saved && saved.location) || {}) };
+  s.factors = { vis: {}, order: {}, groupOrder: [], custom: [], ...((saved && saved.factors) || {}) };
+  // Prima versione: "Uso la pillola" era un'impostazione a parte, ora è una voce dei fattori.
+  if (s.pill && s.factors.vis.pausa_pillola == null) s.factors = { ...s.factors, vis: { ...s.factors.vis, pausa_pillola: true } };
   return s;
 }
 

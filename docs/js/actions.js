@@ -20,7 +20,7 @@ export async function attachWeather(date, { force = false, quiet = false } = {})
     await saveEntry(date, { weather });
     if (pos.source === 'gps') {
       await updateSettings({
-        location: { ...state.settings.location, last: { lat: pos.lat, lon: pos.lon, place: pos.place || null, at: new Date().toISOString() } },
+        location: { ...state.settings.location, last: { lat: pos.lat, lon: pos.lon, at: new Date().toISOString() } },
       });
     }
     setWeatherStatus(date, 'ok');

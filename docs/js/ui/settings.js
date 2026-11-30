@@ -4,14 +4,14 @@ import {
   useStore, state, updateSettings, entriesSorted, replaceAll, mergeEntries, wipeAll, showToast,
 } from '../store.js';
 import { todayStr, fmtLong } from '../dates.js';
-import { searchCity, getGpsPosition, reverseGeocode } from '../weather.js';
+import { searchCity, getGpsPosition } from '../weather.js';
 import { backfillWeather } from '../actions.js';
 import {
   pushSupport, enablePush, disablePush, testNotification, buildIcs, googleCalendarUrl, appUrl,
 } from '../reminder.js';
 import { buildWorkbook, exportFileName, shareOrDownload, XLSX_MIME } from '../export.js';
 import { Icon } from './icons.js';
-import { Section, Segmented, Switch, Stepper, Notice, Field } from './common.js';
+import { Section, Segmented, Stepper, Notice, Field } from './common.js';
 
 const DEFAULT_REPO = 'filippoviero/emicrania';
 const HOURS = [19, 20, 21, 22, 23];
@@ -141,13 +141,24 @@ function ReminderSection() {
 function CycleSection() {
   const s = state.settings;
   return html`<${Section} title="Ciclo mestruale">
-    <div class="panel rows">
-      <${Switch} label="Uso la pillola o un contraccettivo con pausa" sub="Aggiunge la voce “pausa della pillola” ai fattori del giorno"
-        checked=${s.pill} onChange=${(v) => updateSettings({ pill: v })} />
-    </div>
-    <${Field} label="Durata abituale del ciclo" hint="Usata finché non ci sono almeno due cicli registrati.">
+    <${Field} label="Durata abituale del ciclo" hint="Usata finché non ci sono almeno due cicli registrati. Se usi la pillola, attiva la voce “Pausa della pillola” nei fattori del giorno.">
       <${Stepper} label="Durata del ciclo" value=${s.cycleLength} onChange=${(v) => updateSettings({ cycleLength: v })} min=${20} max=${45} unit=" giorni" />
     <//>
+  <//>`;
+}
+
+function FactorsSection() {
+  const cfg = state.settings.factors || {};
+  const custom = (cfg.custom || []).length;
+  return html`<${Section} title="Fattori del giorno" hint="Scegli cosa ti viene chiesto ogni giorno, in che ordine, e aggiungi fattori tuoi.">
+    <div class="panel rows">
+      <a class="row" href="#/personalizza">
+        <span class="row-icon"><${Icon} name="settings" /></span>
+        <span class="row-main"><span class="row-title">Personalizza i fattori</span>
+          <span class="row-sub">${custom ? `${custom} ${custom === 1 ? 'fattore personale' : 'fattori personali'}` : 'Nessun fattore personale'}</span></span>
+        <${Icon} name="right" class="chev" />
+      </a>
+    </div>
   <//>`;
 }
 
@@ -175,9 +186,8 @@ function LocationSection() {
     setBusy(true); setErr(null);
     try {
       const p = await getGpsPosition();
-      const place = await reverseGeocode(p.lat, p.lon).catch(() => null);
-      await updateSettings({ location: { ...loc, mode: 'auto', last: { ...p, place, at: new Date().toISOString() } } });
-      showToast(place ? `Posizione: ${place}` : 'Posizione rilevata');
+      await updateSettings({ location: { ...loc, mode: 'auto', last: { ...p, at: new Date().toISOString() } } });
+      showToast('Posizione rilevata');
     } catch (e) { setErr(e.message); } finally { setBusy(false); }
   };
   const backfill = async () => {
@@ -187,7 +197,7 @@ function LocationSection() {
     showToast(`Meteo aggiunto a ${res.ok} giornate su ${res.total}`);
   };
 
-  return html`<${Section} title="Posizione e meteo" hint="La posizione serve solo a scaricare il meteo (temperatura, umidità, pressione) da Open-Meteo.">
+  return html`<${Section} title="Posizione e meteo" hint="La posizione serve solo a scaricare il meteo. Resta sul telefono: a Open-Meteo arriva una posizione approssimata (circa 1 km), senza nome né altri dati, e non viene salvata nelle giornate.">
     <${Segmented} label="Origine della posizione" allowNone=${false} value=${loc.mode || 'auto'}
       options=${[{ id: 'auto', label: 'Posizione attuale' }, { id: 'manual', label: 'Città fissa' }]}
       onChange=${(v) => updateSettings({ location: { ...loc, mode: v } })} />
@@ -201,7 +211,8 @@ function LocationSection() {
         <span class="row-main"><span class="row-title">${r.name}</span><span class="row-sub">${r.detail}</span></span></button>`)
         : html`<p class="row muted">Nessun risultato</p>`}</div>` : null}
     ` : html`
-      <p class="field-hint mt-s">${loc.last ? `Ultima posizione: ${loc.last.place || `${loc.last.lat}, ${loc.last.lon}`}` : 'Al primo salvataggio il telefono chiederà il permesso di usare la posizione.'}</p>
+      <p class="field-hint mt-s">${loc.last && loc.last.at ? `Ultimo rilevamento: ${fmtLong(loc.last.at.slice(0, 10), true)}.` : 'Al primo salvataggio il telefono chiederà il permesso di usare la posizione.'}
+        Se preferisci che il GPS non venga mai usato, scegli “Città fissa”.</p>
       <button type="button" class="btn" disabled=${busy} onClick=${testGps}><${Icon} name="pin" size=${18} /> Rileva posizione ora</button>
     `}
     ${err ? html`<${Notice} kind="danger">${err}<//>` : null}
@@ -239,7 +250,9 @@ function DataSection() {
   const backup = async () => {
     setBusy('json'); setErr(null);
     try {
-      const data = { app: 'diario-emicrania', version: 1, exportedAt: new Date().toISOString(), settings: state.settings, entries };
+      // L'ultima posizione rilevata non viene inclusa nella copia.
+      const settings = { ...state.settings, location: { ...state.settings.location, last: null } };
+      const data = { app: 'diario-emicrania', version: 1, exportedAt: new Date().toISOString(), settings, entries };
       const bytes = new TextEncoder().encode(JSON.stringify(data, null, 1));
       const res = await shareOrDownload(bytes, `backup-diario-emicrania-${todayStr()}.json`, 'application/json');
       if (res !== 'aborted') await updateSettings({ lastBackupAt: new Date().toISOString() });
@@ -303,7 +316,9 @@ function InfoSection() {
     </details>
     <details class="disclosure">
       <summary>Privacy</summary>
-      <p class="field-hint">I dati restano nel telefono (archivio del browser). Per il meteo vengono inviate a Open-Meteo e BigDataCloud solo coordinate approssimate (circa 1 km). Nessun account, nessun tracciamento.</p>
+      <p class="field-hint">I dati restano nel telefono (archivio del browser): non esiste un server che li raccolga e chi apre l’app vede solo i propri.
+        La posizione viene letta solo quando salvi una giornata, per il meteo: a Open-Meteo arriva una posizione approssimata (circa 1 km), senza nome, account o altri dati, e le coordinate non vengono conservate.
+        Puoi togliere il permesso dalle impostazioni del telefono o usare una città fissa. Nessun tracciamento.</p>
     </details>
     <p class="field-hint">Questo diario aiuta a riconoscere possibili associazioni ma non sostituisce il parere del medico.</p>
   <//>`;
@@ -326,6 +341,7 @@ export function Settings({ section }) {
           onInput=${(e) => setName(e.currentTarget.value)} onBlur=${() => updateSettings({ name: name.trim() })} placeholder="Facoltativo" />
       <//>
       <${ReminderSection} />
+      <${FactorsSection} />
       <${CycleSection} />
       <${LocationSection} />
       <${AppearanceSection} />

@@ -83,7 +83,6 @@ await context.route(/air-quality-api\.open-meteo\.com/, (route) => {
   const time = Array.from({ length: 24 }, (_, h) => `${day}T${String(h).padStart(2, '0')}:00`);
   route.fulfill({ json: { hourly: { time, pm2_5: time.map(() => 18), european_aqi: time.map(() => 40), grass_pollen: time.map(() => 3), alder_pollen: time.map(() => 0), birch_pollen: time.map(() => 0), mugwort_pollen: time.map(() => 0), olive_pollen: time.map(() => 0), ragweed_pollen: time.map(() => 0) } } });
 });
-await context.route(/bigdatacloud\.net/, (route) => route.fulfill({ json: { city: 'Milano', locality: 'Milano' } }));
 await context.route(/geocoding-api\.open-meteo\.com/, (route) => route.fulfill({ json: { results: [{ name: 'Bologna', latitude: 44.49, longitude: 11.34, admin1: 'Emilia-Romagna', country: 'Italia' }] } }));
 
 const page = await context.newPage();
@@ -173,16 +172,38 @@ await page.getByRole('heading', { name: 'Aura e cefalea' }).waitFor();
 await page.getByText(/pressione 1012 hPa \(−6,5\)/).waitFor({ timeout: 8000 });
 await shot('11-home-dopo-attacco', true);
 
-// 3. Fattori del giorno
+// 3. Fattori del giorno (gruppi a fisarmonica) e personalizzazione
 await page.getByRole('link', { name: /Fattori del giorno/ }).click();
 await page.getByText('Ore dormite la notte scorsa').waitFor();
-await page.getByRole('button', { name: 'Diminuisci Ore di sonno' }).click();
-await page.getByRole('button', { name: 'Diminuisci Ore di sonno' }).click();
+await page.getByRole('button', { name: 'Diminuisci Ore dormite la notte scorsa' }).click();
+await page.getByRole('button', { name: 'Diminuisci Ore dormite la notte scorsa' }).click();
 await page.getByRole('radio', { name: 'Scarsa' }).click();
+await page.getByText('6,5 h di sonno, qualità scarsa').waitFor();
+await click('Avanti: Ciclo');
+await click('Avanti: Cibo e bevande');
 await page.getByRole('button', { name: 'Aumenta Caffè' }).click();
 await page.getByRole('button', { name: 'Aumenta Caffè' }).click();
-await page.getByRole('radio', { name: '8', exact: true }).click();
 await click('Vino rosso');
+await click('Avanti: Attività');
+await click('Avanti: Stress ed emozioni');
+await page.getByRole('radio', { name: '8', exact: true }).click();
+// Personalizza: nuovo fattore "Pilates" e "Tè" nascosto
+await page.getByRole('link', { name: 'Personalizza' }).click();
+await page.getByText('Personalizza i fattori').waitFor();
+await click('Nuovo fattore');
+await page.getByPlaceholder(/Pilates/).fill('Pilates');
+await click('Aggiungi fattore');
+await page.getByText('Sì / no, personale').waitFor();
+await page.getByRole('switch', { name: 'Chiedi: Tè' }).click();
+await page.locator('[role="switch"][aria-label="Chiedi: Tè"][aria-checked="false"]').waitFor();
+await shot('12b-personalizza', true);
+await click('Torna ai fattori del giorno');
+// La bozza è stata conservata
+await page.getByText('6,5 h di sonno, qualità scarsa').waitFor();
+await page.getByRole('button', { name: /Cibo e bevande/ }).click();
+assert.equal(await page.getByRole('button', { name: 'Aumenta Tè' }).count(), 0);
+await page.getByRole('button', { name: /I miei fattori/ }).click();
+await click('Pilates');
 await shot('12-fattori', true);
 await click('Salva fattori');
 await page.getByText(/Sonno 6,5 h/).waitFor();

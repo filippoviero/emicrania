@@ -2,7 +2,7 @@
 /* La lista ASSETS e VERSION vengono aggiornate da tools/update-sw.mjs: non modificarle a mano. */
 
 // <assets>
-const VERSION = 'b8a5401cc7b6';
+const VERSION = 'abe37cd0369a';
 const ASSETS = [
   './',
   './css/app.css',
@@ -22,6 +22,7 @@ const ASSETS = [
   './js/catalog.js',
   './js/dates.js',
   './js/export.js',
+  './js/factors.js',
   './js/idb.js',
   './js/main.js',
   './js/reminder.js',
@@ -30,6 +31,7 @@ const ASSETS = [
   './js/ui/analysis-view.js',
   './js/ui/charts.js',
   './js/ui/common.js',
+  './js/ui/customize.js',
   './js/ui/diary.js',
   './js/ui/factors.js',
   './js/ui/headmap.js',

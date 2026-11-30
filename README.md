@@ -20,12 +20,18 @@ Funziona anche offline, si installa sulla schermata Home e **tutti i dati restan
   - **Dopo l’attacco** (postdromo) e note.
   - Se il giorno prima c’era già un attacco, chiede se è lo stesso che continua.
 
-**Fattori del giorno** (sezione a parte): mestruazioni (e pausa della pillola se la usi), ore e qualità del sonno,
-caffeina, stress, pasti saltati, acqua, cibi, alcol, attività fisica, ore di schermi, ambiente (luci, odori, viaggi…).
+**Fattori del giorno** (sezione a parte), divisi in gruppi che si aprono uno alla volta, ciascuno con il riepilogo
+di ciò che hai segnato: *Sonno*, *Ciclo*, *Cibo e bevande* (caffeina, acqua e pasti, alcol, cibi), *Attività*,
+*Stress ed emozioni*, *Ambiente*, *Corpo e salute* e *I miei fattori*. In ogni gruppo prima i valori (ore, quantità,
+livelli), poi le voci sì/no da toccare solo se sono successe.
+
+**Personalizzazione** (*Fattori del giorno → Personalizza*, oppure *Impostazioni → Fattori del giorno*): chi usa l’app
+sceglie quali voci vengono chieste, cambia l’ordine di gruppi e voci e aggiunge fattori propri (sì/no, quantità o
+livello da 0 a 10) in qualsiasi gruppo. I fattori personali entrano nell’analisi e nel file Excel come gli altri.
 
 **Meteo automatico**: al salvataggio l’app usa la posizione (o una città scelta nelle impostazioni) e scarica da
 [Open-Meteo](https://open-meteo.com) temperatura, umidità, pressione, variazioni rispetto al giorno prima, pioggia,
-vento, polveri sottili e pollini.
+vento, polveri sottili e pollini. La posizione resta sul telefono: vedi *Dati e privacy*.
 
 **Diario**: calendario mensile con intensità, aura e mestruazioni; tocca un giorno per i dettagli.
 
@@ -85,9 +91,13 @@ Note:
 
 ## Dati e privacy
 
-- I dati sono salvati nel telefono (IndexedDB del browser). Nessun account e nessun server.
-- Per il meteo vengono inviate solo coordinate arrotondate (circa 1 km) a Open-Meteo e, per il nome della località,
-  a BigDataCloud.
+- I dati sono salvati nel telefono (IndexedDB del browser). Nessun account e nessun server: il repository contiene
+  solo il codice, e chi apre il link dell’app vede un diario vuoto con i propri dati, mai quelli di altri.
+- **Posizione**: viene letta solo quando salvi una giornata, per scaricare il meteo. A Open-Meteo arrivano coordinate
+  arrotondate (circa 1 km), senza nome, account o altri dati; le coordinate non vengono salvate nelle giornate né
+  incluse nella copia di sicurezza o nel file Excel. Si può togliere il permesso dalle impostazioni del telefono
+  oppure usare una *Città fissa* (*Impostazioni → Posizione e meteo*), così il GPS non viene mai usato.
+- Il codice del promemoria è salvato come segreto di GitHub: non è visibile nemmeno con il repository pubblico.
 - **Fai ogni tanto una copia di sicurezza** (*Impostazioni → I tuoi dati → Copia di sicurezza*, file .json):
   serve per non perdere il diario se cambi telefono o cancelli i dati del browser. Si ripristina con *Ripristina*.
 
@@ -98,6 +108,8 @@ Note:
 - Per ogni fattore si confronta la frequenza di esordio nei giorni con e senza il fattore: **rischio relativo** con
   IC 95% (correzione di Haldane–Anscombe se una cella è zero) e **test esatto di Fisher**.
   *Associazione probabile*: p < 0,05 e intervallo sopra 1. *Da tenere d’occhio*: RR ≥ 1,5 e p < 0,25.
+- Le voci sì/no non mostrate quel giorno contano come “non registrate”, non come “no”. I fattori personali di tipo
+  quantità sono analizzati come “almeno 1”, quelli di tipo livello come “7 o più”, e confrontati anche come valori medi.
 - **Finestra perimestruale**: dai 2 giorni prima al 3° giorno delle mestruazioni (ICHD-3). L’inizio delle mestruazioni
   è il primo giorno di flusso senza flusso nei 10 giorni precedenti.
 - Servono almeno 1–2 mesi di registrazioni quotidiane (anche dei giorni senza sintomi) per risultati utili.
@@ -107,7 +119,8 @@ Note:
 
 ```
 docs/                  l'app (HTML, CSS, moduli JS senza build, service worker)
-  js/analysis.js       dataset giornaliero, fattori, statistiche aggregate
+  js/factors.js        fattori del giorno: gruppi, voci, personalizzazione, lettura dei dati
+  js/analysis.js       dataset giornaliero, fattori analizzati, statistiche aggregate
   js/stats.js          Fisher, rischio relativo, Mann–Whitney
   js/export.js         costruzione del file Excel; js/xlsx.js scrive il formato .xlsx
   js/weather.js        posizione e Open-Meteo

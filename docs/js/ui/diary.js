@@ -3,6 +3,7 @@ import { html, useState } from '../vendor/preact-htm.js';
 import { useStore, getEntry, deleteEntry, state, showToast } from '../store.js';
 import { todayStr, parseDate, toDateStr, MONTHS, WEEKDAYS_SHORT, daysInMonth, fmtLong } from '../dates.js';
 import * as C from '../catalog.js';
+import { factorValue } from '../factors.js';
 import { Icon } from './icons.js';
 import { navigate, cx, Sheet } from './common.js';
 import { dayTone } from './home.js';
@@ -76,7 +77,7 @@ export function Diary() {
           const e = getEntry(d);
           const tone = dayTone(e);
           const future = d > today;
-          const period = e && e.factors && C.isBleeding(e.factors.flow);
+          const period = e && e.factors && C.isBleeding(factorValue(e.factors, 'flow'));
           const aura = e && e.sick && e.attack && e.attack.aura;
           const status = !e || (e.sick !== true && e.sick !== false) ? 'non registrato' : e.sick ? C.attackTypeLabel(e.attack).toLowerCase() : 'senza sintomi';
           return html`<button type="button" key=${d} role="gridcell" class=${cx('cal-day', tone.cls, d === today && 'today', period && 'has-period')} style=${tone.style}
