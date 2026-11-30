@@ -1,0 +1,13 @@
+{
+  "name": "diario-emicrania",
+  "private": true,
+  "type": "module",
+  "description": "Diario personale dell'emicrania con aura (PWA): attacchi, fattori del giorno, meteo, analisi dei trigger ed export Excel.",
+  "scripts": {
+    "test": "node --test tests/unit.test.mjs",
+    "e2e": "node tests/e2e.mjs",
+    "sw": "node tools/update-sw.mjs",
+    "icons": "node tools/make-icons.mjs",
+    "serve": "python3 -m http.server 8080 --directory docs"
+  }
+}

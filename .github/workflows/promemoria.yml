@@ -1,0 +1,64 @@
+name: Promemoria serale
+
+# Invia ogni sera una notifica al telefono per ricordare di compilare il diario.
+# Configurazione: nell'app vai in Impostazioni → Promemoria serale, copia il codice
+# e salvalo come segreto del repository chiamato PROMEMORIA
+# (Settings → Secrets and variables → Actions → New repository secret).
+
+on:
+  schedule:
+    # Orari in UTC. Lo script invia solo nella corsa che corrisponde all'ora scelta
+    # nel fuso orario del telefono, quindi funziona sia con l'ora legale sia con quella solare.
+    - cron: '0 17 * * *'
+    - cron: '0 18 * * *'
+    - cron: '0 19 * * *'
+    - cron: '0 20 * * *'
+    - cron: '0 21 * * *'
+    - cron: '0 22 * * *'
+  workflow_dispatch:
+    inputs:
+      subito:
+        description: 'Invia subito una notifica di prova'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: promemoria
+  cancel-in-progress: false
+
+jobs:
+  invia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Installa web-push
+        working-directory: .github/scripts
+        run: npm install --no-save --no-audit --no-fund web-push@3.6.7
+
+      - name: Invia il promemoria
+        working-directory: .github/scripts
+        env:
+          PROMEMORIA: ${{ secrets.PROMEMORIA }}
+          SCHEDULE: ${{ github.event.schedule }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.subito }}
+        run: node promemoria.mjs
+
+      # Nei repository pubblici GitHub sospende i workflow programmati dopo 60 giorni
+      # senza attività: riattivarlo periodicamente evita che il promemoria si fermi.
+      - name: Mantieni attivo il promemoria
+        if: github.event_name == 'schedule' && github.event.schedule == '0 20 * * *'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/promemoria.yml/enable" || true
