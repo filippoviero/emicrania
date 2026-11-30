@@ -73,6 +73,10 @@ function Banners() {
   const items = [];
   const [hideIos, setHideIos] = useState(() => { try { return localStorage.getItem('emicrania:nascondi-ios') === '1'; } catch (e) { return false; } });
   if (st.error) items.push(html`<${Notice} kind="danger">${st.error}<//>`);
+  if (st.sync.user && (st.sync.expired || st.sync.status === 'error')) {
+    items.push(html`<${Notice} kind="warn">${st.sync.expired ? 'Sessione scaduta: i dati non vengono sincronizzati.' : `Sincronizzazione non riuscita: ${st.sync.error}`}
+      <a href="#/impostazioni/account">Apri le impostazioni</a><//>`);
+  }
   if (st.push && st.push.changed) {
     items.push(html`<${Notice} kind="warn">Il promemoria serale va aggiornato.
       <a href="#/impostazioni/promemoria">Genera il nuovo codice</a><//>`);

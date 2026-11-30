@@ -13,6 +13,7 @@ import { buildWorkbook, exportFileName, shareOrDownload, XLSX_MIME } from '../ex
 import { Icon } from './icons.js';
 import { Section, Segmented, Stepper, Notice, Field, Sheet } from './common.js';
 import { APP_VERSION, APP_DATE } from '../version.js';
+import { AccountSection } from './account.js';
 
 const DEFAULT_REPO = 'filippoviero/emicrania';
 const HOURS = [19, 20, 21, 22, 23];
@@ -288,13 +289,18 @@ function DataSection() {
     showToast(`Aggiunte o aggiornate ${n} giornate${k ? `, ${k} fattori personali` : ''}`);
   };
   const wipe = async () => {
-    if (!window.confirm('Eliminare TUTTE le giornate registrate da questo telefono?')) return;
+    if (!window.confirm(state.sync.user
+      ? 'Eliminare TUTTE le giornate? Verranno cancellate anche dal tuo account e dagli altri dispositivi collegati.'
+      : 'Eliminare TUTTE le giornate registrate da questo dispositivo?')) return;
     if (!window.confirm('Sei sicura? L’operazione non si può annullare. Fai prima una copia di sicurezza se vuoi conservarle.')) return;
     await wipeAll();
     showToast('Tutti i dati sono stati eliminati');
   };
 
-  return html`<${Section} id="dati" title="I tuoi dati" hint="Tutto resta salvato solo su questo dispositivo: telefono e computer hanno diari separati. Per spostare i dati usa la copia di sicurezza e poi Ripristina sull’altro dispositivo.">
+  const synced = !!state.sync.user;
+  return html`<${Section} id="dati" title="I tuoi dati" hint=${synced
+    ? 'I dati sono su questo dispositivo e, cifrati, nel tuo account: ogni modifica arriva anche agli altri dispositivi collegati.'
+    : 'Tutto resta salvato solo su questo dispositivo: telefono e computer hanno diari separati. Per averli uguali crea un account (qui sopra), oppure usa la copia di sicurezza e Ripristina sull’altro dispositivo.'}>
     <p class="data-stats">${logged} ${logged === 1 ? 'giornata registrata' : 'giornate registrate'}${entries.length ? `, dal ${fmtLong(entries[0].date, true)}` : ''}.
       ${state.settings.lastBackupAt ? ` Ultima copia: ${fmtLong(state.settings.lastBackupAt.slice(0, 10), true)}.` : ' Nessuna copia di sicurezza.'}</p>
     <button type="button" class="btn btn-primary btn-block" disabled=${!!busy || !entries.length} onClick=${exportXlsx}>
@@ -387,6 +393,7 @@ export function Settings({ section }) {
         <input id="nome" class="input" type="text" autocomplete="given-name" value=${name}
           onInput=${(e) => setName(e.currentTarget.value)} onBlur=${() => updateSettings({ name: name.trim() })} placeholder="Facoltativo" />
       <//>
+      <${AccountSection} />
       <${ReminderSection} />
       <${FactorsSection} />
       <${CycleSection} />

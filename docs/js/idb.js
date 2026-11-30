@@ -60,6 +60,10 @@ export function deleteEntry(date) {
   return tx('entries', 'readwrite', (s) => { s.delete(date); });
 }
 
+export function deleteEntries(dates) {
+  return tx('entries', 'readwrite', (s) => { dates.forEach((d) => s.delete(d)); });
+}
+
 export function clearEntries() {
   return tx('entries', 'readwrite', (s) => { s.clear(); });
 }

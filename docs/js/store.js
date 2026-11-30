@@ -22,6 +22,7 @@ export const state = {
   push: null, // info sul promemoria push (vedi reminder.js)
   weatherStatus: {}, // date -> 'loading' | 'ok' | messaggio di errore
   updateReady: false, // nuova versione dell'app pronta
+  sync: { user: null, status: 'off', error: null, lastOk: null }, // account e sincronizzazione (vedi sync.js)
   error: null,
   version: 0,
 };
@@ -29,6 +30,25 @@ export const state = {
 export function setWeatherStatus(date, status) {
   state.weatherStatus = { ...state.weatherStatus, [date]: status };
   emit();
+}
+
+export function setSyncInfo(info) {
+  state.sync = { ...state.sync, ...info };
+  emit();
+}
+
+// ---------- Notifica delle modifiche locali (usata dalla sincronizzazione) ----------
+// Impostazioni condivise tra i dispositivi dello stesso account.
+export const SHARED_SETTINGS = ['name', 'cycleLength', 'factors'];
+let changeHook = null;
+
+export function setChangeHook(fn) {
+  changeHook = fn;
+}
+
+function notify(change) {
+  if (!changeHook) return;
+  try { changeHook(change); } catch (e) { console.error(e); }
 }
 
 export function setUpdateReady(v) {
@@ -123,6 +143,7 @@ export async function saveEntry(date, patch) {
   await idb.putEntry(entry);
   state.entries.set(date, entry);
   emit();
+  notify({ dates: [date] });
   return entry;
 }
 
@@ -130,10 +151,29 @@ export async function deleteEntry(date) {
   await idb.deleteEntry(date);
   state.entries.delete(date);
   emit();
+  notify({ deleted: [date] });
 }
 
 export async function updateSettings(patch) {
-  state.settings = mergeSettings({ ...state.settings, ...patch });
+  const shared = Object.keys(patch).some((k) => SHARED_SETTINGS.includes(k));
+  state.settings = mergeSettings({ ...state.settings, ...patch, ...(shared ? { sharedAt: Date.now() } : {}) });
+  await idb.setKV('settings', state.settings);
+  emit();
+  if (shared) notify({ settings: true });
+}
+
+/** Applica modifiche arrivate dalla sincronizzazione (senza rimandarle indietro). */
+export async function applyRemoteChanges(puts, dels) {
+  if (puts.length) await idb.putEntries(puts);
+  if (dels.length) await idb.deleteEntries(dels);
+  puts.forEach((e) => state.entries.set(e.date, e));
+  dels.forEach((d) => state.entries.delete(d));
+  emit();
+}
+
+export async function applyRemoteSettings(shared, sharedAt) {
+  const picked = Object.fromEntries(SHARED_SETTINGS.filter((k) => k in shared).map((k) => [k, shared[k]]));
+  state.settings = mergeSettings({ ...state.settings, ...picked, sharedAt });
   await idb.setKV('settings', state.settings);
   emit();
 }
@@ -146,14 +186,16 @@ export async function setPushInfo(info) {
 }
 
 export async function replaceAll(entries, settings) {
+  const before = [...state.entries.keys()];
   await idb.clearEntries();
   await idb.putEntries(entries);
   state.entries = new Map(entries.map((e) => [e.date, e]));
   if (settings) {
-    state.settings = mergeSettings(settings);
+    state.settings = mergeSettings({ ...settings, sharedAt: Date.now() });
     await idb.setKV('settings', state.settings);
   }
   emit();
+  notify({ dates: entries.map((e) => e.date), deleted: before.filter((d) => !state.entries.has(d)), settings: !!settings });
 }
 
 export async function mergeEntries(entries) {
@@ -166,13 +208,16 @@ export async function mergeEntries(entries) {
   await idb.putEntries(toWrite);
   toWrite.forEach((e) => state.entries.set(e.date, e));
   emit();
+  if (toWrite.length) notify({ dates: toWrite.map((e) => e.date) });
   return toWrite.length;
 }
 
 export async function wipeAll() {
+  const before = [...state.entries.keys()];
   await idb.clearEntries();
   state.entries = new Map();
   emit();
+  notify({ deleted: before });
 }
 
 export function isLogged(date) {

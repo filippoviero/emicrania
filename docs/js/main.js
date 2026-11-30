@@ -4,11 +4,13 @@ import { App } from './app.js';
 import { loadAll, setUpdateReady, state, showToast } from './store.js';
 import { attachWeather } from './actions.js';
 import { checkPushChanged } from './reminder.js';
+import { initSync } from './sync.js';
 import { todayStr, addDays } from './dates.js';
 
 render(html`<${App} />`, document.getElementById('app'));
 
 loadAll().then(() => {
+  initSync().catch((e) => console.warn('Sincronizzazione non avviata', e));
   // Aggiorna il meteo di oggi e ieri se è stato salvato presto o manca.
   [todayStr(), addDays(todayStr(), -1)].forEach((d) => { if (state.entries.has(d)) attachWeather(d, { quiet: true }); });
   if ('serviceWorker' in navigator) checkPushChanged();

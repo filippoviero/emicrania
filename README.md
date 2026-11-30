@@ -46,6 +46,11 @@ giorno della settimana e ora di inizio.
 
 **Promemoria serale**: una notifica ogni sera all’ora scelta (19–23).
 
+**Account e sincronizzazione** (facoltativi, *Impostazioni → Account e sincronizzazione*): con un account il diario è
+lo stesso su telefono e computer. I dati vengono cifrati sul dispositivo con la password (cifratura end-to-end):
+al servizio arrivano solo dati illeggibili e la password non viene mai inviata, per questo non si può recuperare.
+Senza account tutto resta solo sul dispositivo, come prima.
+
 ## 1. Pubblicare l’app (una volta sola)
 
 L’app è la cartella [`docs/`](docs/): file statici, nessun server.
@@ -91,6 +96,11 @@ Note:
 
 ## Dati e privacy
 
+- **Con un account**: il servizio (un Cloudflare Worker con database D1, cartella [`server/`](server/)) riceve solo
+  record cifrati con AES-GCM e identificativi opachi. Dalla password il dispositivo ricava, con PBKDF2 (600.000
+  iterazioni) e HKDF, una chiave di accesso (l’unica inviata, conservata come impronta) e le chiavi di cifratura, che
+  non lasciano mai il dispositivo. Per ogni giornata vince la versione modificata più di recente.
+
 - I dati sono salvati nel telefono (IndexedDB del browser). Nessun account e nessun server: il repository contiene
   solo il codice, e chi apre il link dell’app vede un diario vuoto con i propri dati, mai quelli di altri.
 - **Posizione**: viene letta solo quando salvi una giornata, per scaricare il meteo. A Open-Meteo arrivano coordinate
@@ -125,13 +135,21 @@ docs/                  l'app (HTML, CSS, moduli JS senza build, service worker)
   js/export.js         costruzione del file Excel; js/xlsx.js scrive il formato .xlsx
   js/weather.js        posizione e Open-Meteo
   js/reminder.js       notifiche push e promemoria nel calendario
+  js/sync.js           account e sincronizzazione cifrata tra dispositivi
   js/ui/               schermate e componenti (Preact + htm)
-.github/workflows/     promemoria serale
+server/                servizio di account e sincronizzazione (Cloudflare Worker + D1)
+.github/workflows/     promemoria serale e pubblicazione del servizio
 tests/                 test unitari e test end-to-end nel browser
 tools/                 aggiornamento del service worker e generazione icone
 ```
 
 - Avvio in locale: `npm run serve` e apri `http://localhost:8080`.
+- Servizio account (`server/`): `cd server && npm install`, poi `npx wrangler d1 execute emicrania --local --file schema.sql`
+  e `npx wrangler dev --local --port 8799 --var ALLOWED_ORIGINS:http://localhost:5555`. Test: `API=http://127.0.0.1:8799 node --test server/test/api.test.mjs`
+  e `node tests/sync-e2e.mjs` (due dispositivi simulati). L’app usa il servizio locale se in `localStorage` c’è
+  `emicrania:api` con il suo indirizzo.
+- Pubblicazione del servizio: automatica a ogni modifica di `server/` su `main` (workflow *Pubblica servizio account*),
+  con il segreto `CLOUDFLARE_API_TOKEN` (token Cloudflare dal modello *Edit Cloudflare Workers* più il permesso *D1 Edit*).
 - Test: `npm test` (unitari) e `npm run e2e` (richiede Playwright con Chromium).
 - **Dopo ogni modifica ai file in `docs/` esegui `npm run sw`**, che aggiorna la lista dei file offline e la versione
   del service worker: così i telefoni ricevono l’aggiornamento (l’app mostra “È pronta una nuova versione”).
